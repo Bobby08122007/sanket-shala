@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ISL Dual Practice Studio — Sanket Shala</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            royalplum: '#3B185F',
+            mulberry: '#A12568',
+            pearl: '#FAF7FC',
+            ink: '#1F122B'
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="css/main.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body class="antialiased bg-[#FAF7FC] text-[#1F122B] selection:bg-[#3B185F] selection:text-white min-h-[100dvh] flex flex-col overflow-x-hidden">
+  <header id="sanketHeader" class="sticky top-0 z-30 border-x-0 border-t-0 rounded-none px-4 lg:px-8 py-3"></header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <div class="lg:col-span-8 space-y-6">
+      <div class="glass-card rounded-3xl p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#A12568] animate-pulse"></span>
+              <h1 class="text-lg sm:text-xl font-bold text-[#3B185F]">ISL Dual Sign Practice Studio</h1>
+            </div>
+            <p class="text-xs sm:text-sm text-[#645375] mt-0.5">Learn progressively from ISL Alphabets (A–Z) to Words with two-hand 21-point landmark detection.</p>
+          </div>
+
+          <div class="flex items-center p-1 rounded-xl bg-[#F3EDF8] border border-[#3B185F]/20">
+            <button id="modeInteractiveBtn" type="button" class="px-3 py-2 rounded-lg text-xs font-semibold text-white bg-gradient-to-r from-[#3B185F] to-[#A12568] shadow-sm min-h-[38px] transition cursor-pointer">
+              🖐️ Interactive Trainer
+            </button>
+            <button id="modeCameraBtn" type="button" class="px-3 py-2 rounded-lg text-xs font-semibold text-[#3B185F] hover:bg-[#E7DCF2] min-h-[38px] transition cursor-pointer">
+              📷 Landmark Camera
+            </button>
+          </div>
+        </div>
+
+        <!-- Male / Female Mentor Selector -->
+        <div class="glass-subcard rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="text-xs font-bold text-[#3B185F]">Practice Assistant Voice &amp; Mentor</p>
+            <p id="assistantPreferenceHint" class="text-[11px] text-[#645375]">Active mentor: Female (Paru) • Switch anytime based on your comfort</p>
+          </div>
+          <div class="inline-flex rounded-xl bg-white p-1 border border-[#3B185F]/20">
+            <button type="button" data-practice-assistant="female"
+              class="practice-assistant-opt px-3.5 py-2 rounded-lg text-xs font-bold min-h-[38px] transition cursor-pointer">
+              Female (Paru)
+            </button>
+            <button type="button" data-practice-assistant="male"
+              class="practice-assistant-opt px-3.5 py-2 rounded-lg text-xs font-bold min-h-[38px] transition cursor-pointer">
+              Male (Uday)
+            </button>
+          </div>
+        </div>
+
+        <!-- Target Selector -->
+        <div class="glass-subcard rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div id="targetThumb" class="w-14 h-14 rounded-xl bg-white border border-[#3B185F]/20 p-1.5 shrink-0 overflow-hidden"></div>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="stageBadge" class="text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded bg-[#3B185F] text-white">Stage 1 • Alphabets (A–Z)</span>
+                <span id="targetLangTag" class="text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded bg-[#A12568] text-white">ISL</span>
+                <span id="targetXpTag" class="text-[11px] font-bold text-[#3B185F]">+15 XP</span>
+              </div>
+              <h2 id="targetTitle" class="text-base sm:text-lg font-bold text-[#3B185F] mt-0.5 truncate">Letter A</h2>
+              <p id="targetHint" class="text-xs text-[#645375]"></p>
+            </div>
+          </div>
+          <select id="practiceSelect" class="w-full sm:w-64 px-3 py-2.5 rounded-xl bg-white text-[#111111] border border-[#3B185F]/25 text-xs sm:text-sm focus:outline-none min-h-[44px] transition"></select>
+        </div>
+
+        <!-- Interactive Trainer Panel -->
+        <div id="interactivePanel" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="glass-subcard rounded-2xl p-5 flex flex-col items-center justify-center text-center">
+            <span class="text-[11px] uppercase tracking-wider text-[#3B185F] font-bold mb-2">Hand Posture Diagram</span>
+            <div id="largeHandDiagram" class="w-40 h-40 sm:w-44 sm:h-44 my-1 overflow-hidden flex items-center justify-center animate-lavender-float"></div>
+            <span id="motionLabel" class="mt-2 px-3 py-1 rounded-full text-[11px] font-semibold bg-[#3B185F] text-white"></span>
+          </div>
+
+          <div class="glass-subcard rounded-2xl p-5 flex flex-col justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-[#3B185F] mb-3">✦ Step-by-Step Placement</h3>
+              <ul id="stepsList" class="space-y-2.5 text-xs text-[#1F122B]"></ul>
+            </div>
+            <div class="mt-5 pt-4 border-t border-[#3B185F]/15 space-y-2.5">
+              <button id="demoAriaBtn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-[#EDE4F5] hover:bg-[#E0D0EE] border border-[#3B185F]/20 hover:-translate-y-0.5 text-[#3B185F] font-bold text-xs min-h-[44px] transition cursor-pointer">
+                🤖 Watch Paru Demonstrate
+              </button>
+              <button id="markMasteredBtn" type="button" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-[#3B185F] to-[#A12568] hover:opacity-95 hover:-translate-y-0.5 text-white font-bold text-xs sm:text-sm shadow-lg min-h-[44px] transition cursor-pointer">
+                ✓ Mark Sign Mastered
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Camera Landmark Classifier Panel -->
+        <div id="cameraPanel" class="hidden space-y-3">
+          <div id="cameraAlert" class="hidden rounded-2xl p-4 bg-[#A12568] text-xs text-white font-medium"></div>
+          <div id="cameraStage" class="relative w-full min-h-[300px] sm:aspect-video rounded-2xl overflow-hidden bg-[#1F122B] border border-[#3B185F]/30 flex items-center justify-center">
+            <video id="webcamEl" autoplay playsinline webkit-playsinline="true" muted class="w-full h-full object-cover mirror-view hidden"></video>
+            <canvas id="skeletonCanvas" class="absolute inset-0 w-full h-full pointer-events-none mirror-view"></canvas>
+
+            <div id="camIdleOverlay" class="text-center p-5 sm:p-6 max-w-sm">
+              <p id="camStatusText" class="text-sm font-semibold text-white mb-1" style="color:#FFFFFF !important;">ISL Landmark Classifier Ready</p>
+              <p class="text-xs text-white/80 mb-4" style="color:rgba(255,255,255,0.85) !important;">Show your hand clearly and hold the matching ISL sign steady for 1.2s to earn XP.</p>
+              <button id="startCamBtn" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#3B185F] to-[#A12568] hover:opacity-95 hover:-translate-y-0.5 text-white font-semibold text-xs shadow-md min-h-[44px] transition cursor-pointer">
+                Enable Live Webcam
+              </button>
+            </div>
+
+            <div id="camTopHud" class="hidden absolute top-2 sm:top-3 left-2 sm:left-3 right-2 sm:right-3 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+              <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <div class="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl bg-[#2A0E47]/90 backdrop-blur-md border border-white/25 flex items-center gap-1.5 sm:gap-2">
+                  <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
+                  <span class="text-[11px] sm:text-xs text-white/85" style="color:rgba(255,255,255,0.85) !important;">Detected:</span>
+                  <span id="detectedKeyLabel" class="text-[11px] sm:text-xs font-bold text-white" style="color:#FFFFFF !important;">Show Hand in Frame</span>
+                </div>
+                <div class="px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-xl bg-[#2A0E47]/90 backdrop-blur-md border border-white/25">
+                  <span id="handsDetectedBadge" class="text-[11px] sm:text-xs font-semibold text-white" style="color:#FFFFFF !important;">0 Hands</span>
+                </div>
+              </div>
+              <button id="stopCamBtn" type="button" class="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl bg-[#A12568] hover:opacity-95 text-white text-[11px] sm:text-xs font-semibold min-h-[34px] transition cursor-pointer">
+                Stop Camera
+              </button>
+            </div>
+
+            <div id="camBottomHud" class="hidden absolute bottom-2 sm:bottom-3 left-2 sm:left-3 right-2 sm:right-3 p-2.5 sm:p-3 rounded-xl bg-[#2A0E47]/90 backdrop-blur-md border border-white/25">
+              <div class="flex justify-between text-[11px] sm:text-xs mb-1">
+                <span id="matchStatusText" class="text-white font-medium truncate pr-2" style="color:#FFFFFF !important;">Place your hand clearly inside the frame.</span>
+                <span id="confidenceText" class="font-bold text-white shrink-0" style="color:#FFFFFF !important;">0%</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-white/20 overflow-hidden">
+                <div id="holdBar" class="h-full w-0 bg-gradient-to-r from-[#3B185F] to-[#A12568] transition-all duration-100"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Custom ISL Sign Trainer Toolbar -->
+          <div class="glass-subcard rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+            <div>
+              <p class="text-xs font-bold text-[#3B185F]">Live ISL Model Trainer (k-NN)</p>
+              <p id="trainerSampleStatus" class="text-[11px] text-[#645375]">Custom samples saved: 0 • Record 15 samples to personalize any sign</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="recordSamplesBtn" type="button" class="px-3 py-2 rounded-xl bg-gradient-to-r from-[#3B185F] to-[#A12568] hover:opacity-95 text-white font-bold text-xs min-h-[38px] transition cursor-pointer">
+                ● Record 15 Samples
+              </button>
+              <button id="exportDatasetBtn" type="button" class="px-3 py-2 rounded-xl bg-[#EDE4F5] hover:bg-[#E0D0EE] border border-[#3B185F]/20 text-[#3B185F] font-bold text-xs min-h-[38px] transition cursor-pointer">
+                ⬇ Export JSON
+              </button>
+              <button id="clearDatasetBtn" type="button" class="px-3 py-2 rounded-xl bg-white hover:bg-[#FAF7FC] border border-[#3B185F]/20 text-[#A12568] font-bold text-xs min-h-[38px] transition cursor-pointer">
+                Clear
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mastery Footer -->
+        <div class="pt-4 border-t border-[#3B185F]/15 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex-1 min-w-[200px]">
+            <div class="flex justify-between text-xs mb-1.5">
+              <span id="masteryLabel" class="text-[#1F122B] font-semibold">ISL Mastery</span>
+              <span id="masteryRatio" class="text-[#3B185F] font-bold">0 / 0</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-[#EDE4F5] overflow-hidden border border-[#3B185F]/15">
+              <div id="masteryBar" class="h-full bg-gradient-to-r from-[#3B185F] to-[#A12568] transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+          <button id="nextSignBtn" type="button" class="px-4 py-2.5 rounded-xl bg-[#EDE4F5] hover:bg-[#E0D0EE] border border-[#3B185F]/20 hover:translate-x-0.5 text-xs font-bold text-[#3B185F] min-h-[42px] transition cursor-pointer">
+            Next Sign →
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <aside id="ariaMentorPanel" class="lg:col-span-4"></aside>
+  </main>
+
+  <script type="module">
+    import { GestureRecognizer, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+    import { initPageShell, showToast } from './js/ui-shell.js';
+    import {
+      LEARNING_TRACK,
+      FULL_CURRICULUM,
+      WORDS_DICTIONARY,
+      ALPHABET_DICTIONARY,
+      NUMBERS_DICTIONARY,
+      getSignVariant,
+      getNextSignInTrack
+    } from './js/curriculum-data.js';
+    import { renderSignVisual } from './js/hand-renderer.js';
+    import {
+      classifyLandmarks,
+      drawHandSkeleton,
+      recordCustomSignSample,
+      getCustomSampleCount,
+      clearCustomSignSamples,
+      exportCustomDatasetJSON
+    } from './js/landmark-classifier.js';
+    import { awardXpAndSave, saveProfile } from './js/supabase-client.js';
+    import { AriaMentorController } from './js/aria-mentor.js';
+    import { mountSiteAssistant } from './js/sanket-assistant.js';
+    import { stopAllMentorAudio } from './js/ai-sign-session.js';
+
+    const GENDER_STORAGE_KEY = 'sanket_shala_assistant_gender';
+    const LAST_SIGN_STORAGE_KEY = 'sanket_shala_last_practice_sign';
+
+    const ACTIVE_MENTOR_BTN_CLS = 'practice-assistant-opt px-3.5 py-2 rounded-lg text-xs font-bold text-white bg-gradient-to-r from-[#3B185F] to-[#A12568] shadow-sm min-h-[38px] transition cursor-pointer';
+    const INACTIVE_MENTOR_BTN_CLS = 'practice-assistant-opt px-3.5 py-2 rounded-lg text-xs font-bold text-[#3B185F] hover:bg-[#F3EDF8] min-h-[38px] transition cursor-pointer';
+    const ACTIVE_MODE_BTN_CLS = 'px-3 py-2 rounded-lg text-xs font-semibold text-white bg-gradient-to-r from-[#3B185F] to-[#A12568] shadow-sm min-h-[38px] transition cursor-pointer';
+    const INACTIVE_MODE_BTN_CLS = 'px-3 py-2 rounded-lg text-xs font-semibold text-[#3B185F] hover:bg-[#E7DCF2] min-h-[38px] transition cursor-pointer';
+
+    const isMobileViewport = window.matchMedia('(max-width: 767px)').matches;
+    const curriculumList = Array.isArray(LEARNING_TRACK) && LEARNING_TRACK.length ? LEARNING_TRACK : FULL_CURRICULUM;
+    const validTrackIds = new Set(curriculumList.map((item) => String(item.id || '').trim().toLowerCase()));
+
+    let userProfile = { xp: 0, streak: 1, preferred_language: 'ISL', mastered_isl: [], completed_items: [], sentence_history: [] };
+    let isCloudSync = false;
+    const currentLang = 'ISL';
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const requestedSignId = urlParams.get('sign') || localStorage.getItem(LAST_SIGN_STORAGE_KEY);
+    let currentIdx = Math.max(0, curriculumList.findIndex((item) => item.id === requestedSignId));
+
+    let recognizer = null;
+    let camActive = false;
+    let rafId = null;
+    let lastVideoTime = -1;
+    let lastDetectTs = 0;
+    let holdStart = null;
+    let completing = false;
+    let shellApi = null;
+    let syncingGender = false;
+    let samplesToRecordRemaining = 0;
+
+    const aria = new AriaMentorController({
+      mountSelector: '#ariaMentorPanel',
+      onToast: showToast,
+      femaleGlb: './assets/aria.glb',
+      maleGlb: './assets/aaryan.glb',
+      enable3D: true
+    });
+    aria.render();
+    mountSiteAssistant();
+
+    function updateTrainerBadge() {
+      const target = getSignVariant(curriculumList[currentIdx] || curriculumList[0], currentLang);
+      const total = getCustomSampleCount();
+      const forTarget = getCustomSampleCount(target?.word);
+      const el = document.getElementById('trainerSampleStatus');
+      if (el) {
+        el.textContent = `Custom samples saved: ${total} total (${forTarget} for "${target?.word || ''}")`;
+      }
+    }
+
+    function setMentorMotionState(state) {
+      aria.setState?.(state);
+      document.getElementById('ariaMentorPanel')?.setAttribute('data-mentor-state', state);
+      window.dispatchEvent(new CustomEvent('sanket:mentor-state', { detail: { state } }));
+    }
+
+    function getSelectedGender() {
+      const saved = localStorage.getItem(GENDER_STORAGE_KEY);
+      return saved === 'male' || saved === 'female' ? saved : 'female';
+    }
+
+    function syncStudioMentorUI(normalized) {
+      const mentorName = normalized === 'male' ? 'Uday' : 'Paru';
+      const mentorLabel = normalized === 'male' ? 'Male (Uday)' : 'Female (Paru)';
+
+      document.querySelectorAll('.practice-assistant-opt').forEach((btn) => {
+        const isMatch = btn.getAttribute('data-practice-assistant') === normalized;
+        btn.className = isMatch ? ACTIVE_MENTOR_BTN_CLS : INACTIVE_MENTOR_BTN_CLS;
+      });
+
+      document.getElementById('assistantPreferenceHint').textContent = `Active mentor: ${mentorLabel} • Switch anytime based on your comfort`;
+      document.getElementById('demoAriaBtn').textContent = `🤖 Watch ${mentorName} Demonstrate`;
+      aria.setGender?.(normalized);
+    }
+
+    function applyAssistantChoice(gender, showNotification = false, { broadcast = true } = {}) {
+      if (syncingGender) return;
+      syncingGender = true;
+      try {
+        stopAllMentorAudio();
+        const normalized = gender === 'male' ? 'male' : 'female';
+        localStorage.setItem(GENDER_STORAGE_KEY, normalized);
+        syncStudioMentorUI(normalized);
+        if (broadcast) {
+          window.dispatchEvent(new CustomEvent('sanket:assistant-changed', { detail: { gender: normalized } }));
+        }
+        setMentorMotionState('listen');
+        if (showNotification) {
+          showToast(`Switched practice mentor to ${normalized === 'male' ? 'Male (Uday)' : 'Female (Paru)'}`, 'success');
+        }
+      } finally {
+        syncingGender = false;
+      }
+    }
+
+    document.querySelectorAll('.practice-assistant-opt').forEach((btn) => {
+      btn.addEventListener('click', () => applyAssistantChoice(btn.getAttribute('data-practice-assistant'), true, { broadcast: true }));
+    });
+    window.addEventListener('sanket:assistant-changed', (e) => applyAssistantChoice(e.detail?.gender || getSelectedGender(), false, { broadcast: false }));
+    applyAssistantChoice(getSelectedGender(), false, { broadcast: false });
+
+    const selectEl = document.getElementById('practiceSelect');
+    [
+      { label: 'Stage 1 • Alphabet (A–Z)', items: ALPHABET_DICTIONARY },
+      { label: 'Stage 2 • Numbers (0–100)', items: NUMBERS_DICTIONARY },
+      { label: 'Stage 3 • Greetings & Politeness', items: WORDS_DICTIONARY.filter((w) => w.category === 'greetings') },
+      { label: 'Stage 4 • Family, People & Daily Life', items: WORDS_DICTIONARY.filter((w) => w.category === 'daily') },
+      { label: 'Stage 5 • Questions, Time & Actions', items: WORDS_DICTIONARY.filter((w) => w.category === 'actions') }
+    ].forEach((grp) => {
+      const og = document.createElement('optgroup');
+      og.label = grp.label;
+      grp.items.forEach((it) => {
+        const opt = document.createElement('option');
+        opt.value = it.id;
+        opt.textContent = `${it.word} (+${it.xp} XP)`;
+        og.appendChild(opt);
+      });
+      selectEl.appendChild(og);
+    });
+
+    function getMasteredArray() {
+      const raw = Array.isArray(userProfile.mastered_isl) ? userProfile.mastered_isl : [];
+      const seen = new Set();
+      const deduped = [];
+      for (const entry of raw) {
+        const clean = String(entry || '').trim().toLowerCase();
+        if (clean && validTrackIds.has(clean) && !seen.has(clean)) {
+          seen.add(clean);
+          deduped.push(clean);
+        }
+      }
+      userProfile.mastered_isl = deduped;
+      return deduped;
+    }
+
+    function syncHeaderXpImmediately(xpValue) {
+      const safeXp = Math.max(0, Number(xpValue ?? 0) || 0);
+      userProfile.xp = safeXp;
+      const xpEl = document.getElementById('shellXpText');
+      if (xpEl) xpEl.textContent = `${safeXp} XP`;
+      shellApi?.refreshStats?.();
+    }
+
+    function renderPracticeView() {
+      const rawItem = curriculumList[currentIdx] || curriculumList[0];
+      const item = getSignVariant(rawItem, currentLang);
+      try { localStorage.setItem(LAST_SIGN_STORAGE_KEY, String(item.id)); } catch {}
+      selectEl.value = item.id;
+
+      document.getElementById('stageBadge').textContent = item.stageLabel || 'Stage 1 • Alphabets (A–Z)';
+      document.getElementById('targetThumb').innerHTML = renderSignVisual(item);
+      document.getElementById('targetLangTag').textContent = `${currentLang} • ${item.word}`;
+      document.getElementById('targetXpTag').textContent = `+${item.xp} XP`;
+      document.getElementById('targetTitle').textContent = item.word;
+      document.getElementById('targetHint').textContent = item.hint;
+      document.getElementById('largeHandDiagram').innerHTML = renderSignVisual(item);
+      document.getElementById('motionLabel').textContent = item.motion === 'none' ? 'Posture: Hold Steady' : `Motion: ${item.motion.toUpperCase()}`;
+      document.getElementById('stepsList').innerHTML = item.steps.map((s, i) => `
+        <li class="flex items-start gap-2.5">
+          <span class="w-5 h-5 rounded-full bg-[#3B185F] text-white font-bold text-[11px] flex items-center justify-center shrink-0 mt-0.5" style="color:#FFFFFF !important;">${i + 1}</span>
+          <span>${s}</span>
+        </li>
+      `).join('');
+
+      const mastered = getMasteredArray();
+      const pct = Math.round((mastered.length / curriculumList.length) * 100);
+      document.getElementById('masteryLabel').textContent = 'ISL Curriculum Mastery';
+      document.getElementById('masteryRatio').textContent = `${mastered.length} / ${curriculumList.length}`;
+      document.getElementById('masteryBar').style.width = `${pct}%`;
+
+      aria.setPose(item.word, item.pose, currentLang);
+      updateTrainerBadge();
+    }
+
+    function advanceAlongTrack() {
+      stopAllMentorAudio();
+      const current = curriculumList[currentIdx];
+      const next = typeof getNextSignInTrack === 'function' && current ? getNextSignInTrack(current.id) : curriculumList[(currentIdx + 1) % curriculumList.length];
+      const nextIdx = curriculumList.findIndex((x) => x.id === next?.id);
+      currentIdx = nextIdx >= 0 ? nextIdx : (currentIdx + 1) % curriculumList.length;
+      holdStart = null;
+      completing = false;
+      renderPracticeView();
+    }
+
+    async function completeCurrentSign() {
+      if (completing || !userProfile) return;
+      completing = true;
+      try {
+        const rawItem = curriculumList[currentIdx] || curriculumList[0];
+        const item = getSignVariant(rawItem, currentLang);
+        const cleanId = String(item.id || '').trim().toLowerCase();
+        const mastered = getMasteredArray();
+        const isFirstMastery = !mastered.includes(cleanId);
+        const pointsToAward = isFirstMastery ? Number(item.xp || 15) : 5;
+
+        if (!Array.isArray(userProfile.sentence_history)) userProfile.sentence_history = [];
+        userProfile.sentence_history.push(item.shortLabel || item.word);
+        if (userProfile.sentence_history.length > 16) userProfile.sentence_history.shift();
+
+        const optimisticXp = Number(userProfile.xp || 0) + pointsToAward;
+        if (isFirstMastery) mastered.push(cleanId);
+        syncHeaderXpImmediately(optimisticXp);
+        renderPracticeView();
+
+        let savedResult = null;
+        if (typeof awardXpAndSave === 'function') {
+          savedResult = await awardXpAndSave(userProfile, { points: pointsToAward, itemId: isFirstMastery ? cleanId : null, signLabel: cleanId, syncCloud: isCloudSync });
+        } else {
+          userProfile.xp = optimisticXp;
+          await saveProfile(userProfile, isCloudSync);
+        }
+
+        if (savedResult?.profile) {
+          userProfile = { ...userProfile, ...savedResult.profile, xp: Math.max(optimisticXp, Number(savedResult.profile.xp ?? optimisticXp)) };
+          getMasteredArray();
+        }
+        syncHeaderXpImmediately(userProfile.xp);
+        renderPracticeView();
+        showToast(isFirstMastery ? `Mastered "${item.word}" (ISL)! +${pointsToAward} XP` : `Practiced "${item.word}"! +${pointsToAward} Bonus XP`, 'success');
+        setTimeout(() => advanceAlongTrack(), 1100);
+      } catch (err) {
+        completing = false;
+        showToast('Could not update XP right now. Please try again.', 'error');
+      }
+    }
+
+    async function startCamera() {
+      const alertBox = document.getElementById('cameraAlert');
+      if (!navigator.mediaDevices?.getUserMedia) {
+        alertBox.textContent = 'Webcam API requires HTTPS or http://localhost. Run "npx serve ." or open your live HTTPS link.';
+        alertBox.classList.remove('hidden');
+        return;
+      }
+      alertBox.classList.add('hidden');
+      try {
+        if (!recognizer) {
+          document.getElementById('camStatusText').textContent = 'Loading Two-Hand MediaPipe Landmark Model...';
+          const vision = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+          recognizer = await GestureRecognizer.createFromOptions(vision, {
+            baseOptions: {
+              modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task',
+              delegate: isMobileViewport ? 'CPU' : 'GPU'
+            },
+            runningMode: 'VIDEO',
+            numHands: 2,
+            minHandDetectionConfidence: 0.35,
+            minHandPresenceConfidence: 0.35,
+            minTrackingConfidence: 0.35
+          });
+        }
+
+        const video = document.getElementById('webcamEl');
+        const canvas = document.getElementById('skeletonCanvas');
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: isMobileViewport ? 640 : 1280 }, height: { ideal: isMobileViewport ? 480 : 720 }, facingMode: 'user' },
+          audio: false
+        });
+        video.srcObject = stream;
+        await video.play();
+
+        camActive = true;
+        lastDetectTs = 0;
+        setMentorMotionState('listen');
+        document.getElementById('camIdleOverlay').classList.add('hidden');
+        video.classList.remove('hidden');
+        document.getElementById('camTopHud').classList.remove('hidden');
+        document.getElementById('camBottomHud').classList.remove('hidden');
+
+        const ctx = canvas.getContext('2d');
+        const minFrameInterval = isMobileViewport ? 85 : 33;
+
+        const tick = async (now = performance.now()) => {
+          if (!camActive) return;
+          if (video.videoWidth && canvas.width !== video.videoWidth) {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+          }
+          if (now - lastDetectTs >= minFrameInterval && video.currentTime !== lastVideoTime && video.readyState >= 2) {
+            lastDetectTs = now;
+            lastVideoTime = video.currentTime;
+            const res = recognizer.recognizeForVideo(video, now);
+            const allHands = Array.isArray(res.landmarks) ? res.landmarks : [];
+            const mpGest = res.gestures?.[0]?.[0] || null;
+            const hasHands = allHands.length > 0;
+            const target = getSignVariant(curriculumList[currentIdx] || curriculumList[0], currentLang);
+
+            drawHandSkeleton(ctx, allHands, canvas.width, canvas.height);
+            document.getElementById('handsDetectedBadge').textContent =
+              allHands.length === 2 ? '2 Hands Tracked' : allHands.length === 1 ? '1 Hand Tracked' : 'No Hand';
+
+            if (samplesToRecordRemaining > 0 && hasHands) {
+              recordCustomSignSample(target.word, allHands, target.classifierKey);
+              samplesToRecordRemaining -= 1;
+              updateTrainerBadge();
+              if (samplesToRecordRemaining === 0) {
+                showToast(`Trained 15 custom samples for "${target.word}"!`, 'success');
+              }
+            }
+
+            const cls = classifyLandmarks(allHands, mpGest, target);
+            const activeLabel = cls.displayLabel;
+            const activeConf = cls.confidence || 0;
+
+            const isTwoHandSign = String(target.classifierKey || '').startsWith('TWO_HAND_');
+            const matchesTarget =
+              hasHands &&
+              (cls.key === target.classifierKey ||
+                activeLabel === String(target.word || '').toUpperCase() ||
+                (Array.isArray(target.aliases) && target.aliases.includes(cls.key)) ||
+                (target.id === 'w_hello' && (cls.key === 'OPEN_PALM' || cls.key === 'FOUR_UP')) ||
+                (!isTwoHandSign && Array.isArray(cls.hands) && cls.hands.some((h) => h.key === target.classifierKey && (h.confidence || 0) >= 0.75))) &&
+              activeConf >= 0.72;
+
+            const matchedSignObj = matchesTarget
+              ? target
+              : [...curriculumList]
+                  .reverse()
+                  .find(
+                    (s) =>
+                      String(s.word || '').toUpperCase() === activeLabel ||
+                      s.classifierKey === cls.key ||
+                      (Array.isArray(s.aliases) && s.aliases.includes(cls.key))
+                  );
+
+            const hudLabel = matchedSignObj ? matchedSignObj.word : activeLabel;
+
+            document.getElementById('detectedKeyLabel').textContent = hasHands
+              ? `${hudLabel} (${Math.round(activeConf * 100)}%)`
+              : 'Show Hand in Frame';
+            document.getElementById('matchStatusText').textContent = cls.coachTip || 'Match Hold Progress';
+
+            if (matchesTarget && !completing && samplesToRecordRemaining === 0) {
+              if (!holdStart) holdStart = now;
+              const progress = Math.min(1, (now - holdStart) / 1200);
+              document.getElementById('confidenceText').textContent = `${Math.round(activeConf * 100)}% • ${Math.round(progress * 100)}%`;
+              document.getElementById('holdBar').style.width = `${progress * 100}%`;
+              if (progress >= 1) completeCurrentSign();
+            } else {
+              holdStart = null;
+              document.getElementById('confidenceText').textContent = hasHands ? `${Math.round(activeConf * 100)}%` : '0%';
+              document.getElementById('holdBar').style.width = '0%';
+            }
+          }
+          rafId = requestAnimationFrame(tick);
+        };
+        rafId = requestAnimationFrame(tick);
+      } catch (err) {
+        alertBox.textContent = `Camera error: ${err.message || 'Permission denied'}. Use Interactive Trainer or allow camera access.`;
+        alertBox.classList.remove('hidden');
+      }
+    }
+
+    function stopCamera() {
+      camActive = false;
+      samplesToRecordRemaining = 0;
+      if (rafId) cancelAnimationFrame(rafId);
+      const video = document.getElementById('webcamEl');
+      if (video.srcObject) {
+        video.srcObject.getTracks().forEach((t) => t.stop());
+        video.srcObject = null;
+      }
+      video.classList.add('hidden');
+      document.getElementById('camTopHud').classList.add('hidden');
+      document.getElementById('camBottomHud').classList.add('hidden');
+      document.getElementById('camIdleOverlay').classList.remove('hidden');
+    }
+
+    document.getElementById('recordSamplesBtn')?.addEventListener('click', () => {
+      if (!camActive) {
+        showToast('Enable Live Webcam first to record custom sign samples.', 'info');
+        return;
+      }
+      const target = getSignVariant(curriculumList[currentIdx] || curriculumList[0], currentLang);
+      samplesToRecordRemaining = 15;
+      showToast(`Hold "${target.word}" steady — recording 15 samples...`, 'info');
+    });
+
+    document.getElementById('exportDatasetBtn')?.addEventListener('click', () => {
+      if (getCustomSampleCount() === 0) {
+        showToast('Record at least one custom sign before exporting.', 'info');
+        return;
+      }
+      exportCustomDatasetJSON();
+      showToast('Exported custom ISL landmark dataset JSON!', 'success');
+    });
+
+    document.getElementById('clearDatasetBtn')?.addEventListener('click', () => {
+      clearCustomSignSamples();
+      updateTrainerBadge();
+      showToast('Cleared all custom recorded samples.', 'info');
+    });
+
+    document.getElementById('modeInteractiveBtn').addEventListener('click', () => {
+      document.getElementById('modeInteractiveBtn').className = ACTIVE_MODE_BTN_CLS;
+      document.getElementById('modeCameraBtn').className = INACTIVE_MODE_BTN_CLS;
+      document.getElementById('interactivePanel').classList.remove('hidden');
+      document.getElementById('cameraPanel').classList.add('hidden');
+      stopCamera();
+    });
+
+    document.getElementById('modeCameraBtn').addEventListener('click', () => {
+      stopAllMentorAudio();
+      document.getElementById('modeCameraBtn').className = ACTIVE_MODE_BTN_CLS;
+      document.getElementById('modeInteractiveBtn').className = INACTIVE_MODE_BTN_CLS;
+      document.getElementById('cameraPanel').classList.remove('hidden');
+      document.getElementById('interactivePanel').classList.add('hidden');
+    });
+
+    selectEl.addEventListener('change', () => {
+      stopAllMentorAudio();
+      const idx = curriculumList.findIndex((i) => i.id === selectEl.value);
+      if (idx >= 0) { currentIdx = idx; holdStart = null; completing = false; renderPracticeView(); }
+    });
+
+    document.getElementById('demoAriaBtn').addEventListener('click', () => {
+      const item = getSignVariant(curriculumList[currentIdx] || curriculumList[0], currentLang);
+      aria.demonstrate({ ...item, silent: true, spokenText: null });
+      aria.speakStepsSlowly(item.steps, item.hint);
+    });
+
+    document.getElementById('markMasteredBtn').addEventListener('click', completeCurrentSign);
+    document.getElementById('nextSignBtn').addEventListener('click', advanceAlongTrack);
+    document.getElementById('startCamBtn').addEventListener('click', startCamera);
+    document.getElementById('stopCamBtn').addEventListener('click', stopCamera);
+    window.addEventListener('beforeunload', () => { stopCamera(); stopAllMentorAudio(); aria.dispose(); });
+
+    function applyLoadedProfile(payload) {
+      const nextProfile = payload?.profile && typeof payload.profile === 'object' ? payload.profile : payload;
+      if (nextProfile && typeof nextProfile === 'object') {
+        userProfile = { ...userProfile, ...nextProfile, xp: Math.max(Number(userProfile.xp || 0), Number(nextProfile.xp || 0)), preferred_language: 'ISL' };
+        getMasteredArray();
+      }
+      if (typeof payload?.isCloud === 'boolean') isCloudSync = payload.isCloud;
+      syncHeaderXpImmediately(userProfile.xp);
+      renderPracticeView();
+    }
+
+    renderPracticeView();
+    shellApi = await initPageShell({ activePage: 'practice.html', onProfileLoaded: (data) => applyLoadedProfile(data) });
+    if (shellApi) applyLoadedProfile(shellApi);
+  </script>
+</body>
+</html>

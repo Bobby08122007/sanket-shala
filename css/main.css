@@ -1,0 +1,197 @@
+/* css/main.css — Option 4: Royal Plum & Warm Sandstone (Animations, Transforms & Mobile Camera Preserved) */
+:root {
+  --primary-dark: #3B185F;
+  --accent-main: #A12568;
+  --bg-canvas: #FAF7FC;
+  --surface-card: #FFFFFF;
+  --surface-sub: #F3EDF8;
+  --text-main: #1F122B;
+  --text-muted: #645375;
+  --border-color: rgba(59, 24, 95, 0.18);
+}
+
+html, body {
+  background-color: var(--bg-canvas) !important;
+  color: var(--text-main) !important;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+}
+
+/* Sticky Top Navigation Header */
+#sanketHeader {
+  background: linear-gradient(90deg, #2A0E47 0%, #3B185F 65%, #A12568 100%) !important;
+  color: #FFFFFF !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2) !important;
+  box-shadow: 0 8px 24px rgba(59, 24, 95, 0.14);
+}
+
+#sanketHeader a,
+#sanketHeader span,
+#sanketHeader button {
+  color: #FFFFFF !important;
+}
+
+/* Elevated White Cards & Soft Pearl Subcards */
+.glass-card {
+  background-color: var(--surface-card) !important;
+  color: var(--text-main) !important;
+  border: 1px solid var(--border-color) !important;
+  box-shadow: 0 12px 30px rgba(59, 24, 95, 0.08);
+}
+
+.glass-subcard {
+  background-color: var(--surface-sub) !important;
+  color: var(--text-main) !important;
+  border: 1px solid var(--border-color) !important;
+  box-shadow: 0 4px 12px rgba(59, 24, 95, 0.04);
+}
+
+/* High-Contrast Typography inside Cards */
+.glass-card h1,
+.glass-card h2,
+.glass-card h3,
+.glass-card strong,
+.glass-subcard h2,
+.glass-subcard h3,
+.glass-subcard strong {
+  color: var(--primary-dark) !important;
+}
+
+.glass-card p,
+.glass-card span,
+.glass-card label,
+.glass-subcard p,
+.glass-subcard span {
+  color: var(--text-main) !important;
+}
+
+/* Primary Royal Plum -> Mulberry Rose Gradient Buttons */
+button[class*="from-"],
+a[class*="from-"],
+#submitAuthBtn {
+  background-image: linear-gradient(135deg, #3B185F 0%, #A12568 100%) !important;
+  color: #FFFFFF !important;
+  border: none !important;
+  box-shadow: 0 6px 18px rgba(59, 24, 95, 0.22);
+}
+
+/* Secondary Lavender-Mist Buttons */
+button[class*="bg-[#272640ff"],
+a[class*="bg-[#272640ff"],
+.cat-btn:not([class*="from-"]),
+.phrase-btn,
+.ai-quick-btn,
+#guestTrialBtn {
+  background-color: #EDE4F5 !important;
+  color: #3B185F !important;
+  border: 1px solid var(--border-color) !important;
+}
+
+button[class*="bg-[#272640ff"]:hover,
+a[class*="bg-[#272640ff"]:hover,
+.cat-btn:not([class*="from-"]):hover,
+.phrase-btn:hover,
+.ai-quick-btn:hover,
+#guestTrialBtn:hover {
+  background-color: #E0D0EE !important;
+  border-color: #A12568 !important;
+}
+
+/* Badges & Pill Tags */
+span[class*="bg-[#006466ff"],
+span[class*="bg-[#4d194dff"] {
+  background-color: #3B185F !important;
+  color: #FFFFFF !important;
+}
+
+/* Pure White Inputs with Pure Black (#111111) Typed Text */
+input,
+select,
+textarea {
+  background-color: #FFFFFF !important;
+  color: #111111 !important;
+  border: 1.5px solid rgba(59, 24, 95, 0.26) !important;
+  box-shadow: inset 0 1px 2px rgba(59, 24, 95, 0.05);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #645375 !important;
+  opacity: 1 !important;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: #A12568 !important;
+  box-shadow: 0 0 0 3px rgba(161, 37, 104, 0.2) !important;
+  outline: none;
+}
+
+/* Progress & Confidence Bars */
+#holdBar,
+#masteryBar {
+  background-image: linear-gradient(90deg, #3B185F 0%, #A12568 100%) !important;
+}
+
+.glow-blue-sm {
+  box-shadow: 0 0 22px rgba(161, 37, 104, 0.32);
+}
+
+.mirror-view {
+  transform: scaleX(-1);
+}
+
+/* Preserved Animations */
+@keyframes lavenderFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-5px); }
+}
+
+.animate-lavender-float {
+  animation: lavenderFloat 3.6s ease-in-out infinite;
+}
+
+/* Mobile Landmark Camera & Layout Comfort */
+@media (max-width: 767px) {
+  .glass-card,
+  .glass-subcard {
+    max-width: 100%;
+  }
+
+  #cameraStage,
+  #landmarkCameraBox,
+  #webcamContainer,
+  .camera-viewport,
+  .landmark-stage,
+  [data-landmark-camera] {
+    width: 100% !important;
+    min-height: 290px !important;
+    height: 48dvh !important;
+    max-height: 440px !important;
+    position: relative !important;
+    overflow: hidden !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border-radius: 1rem !important;
+  }
+
+  #cameraStage video,
+  #landmarkCameraBox video,
+  #webcamContainer video,
+  .camera-viewport video,
+  .landmark-stage video,
+  [data-landmark-camera] video,
+  #cameraStage canvas,
+  #landmarkCameraBox canvas,
+  #webcamContainer canvas,
+  .camera-viewport canvas,
+  .landmark-stage canvas,
+  [data-landmark-camera] canvas {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    display: block !important;
+  }
+}

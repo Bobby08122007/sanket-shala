@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ISL Text-to-Sign Translator — Sanket Shala</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: { royalplum: '#3B185F', mulberry: '#A12568', pearl: '#FAF7FC', ink: '#1F122B' }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="css/main.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body class="antialiased bg-[#FAF7FC] text-[#1F122B] selection:bg-[#3B185F] selection:text-white min-h-[100dvh] flex flex-col overflow-x-hidden">
+  <header id="sanketHeader" class="sticky top-0 z-30 border-x-0 border-t-0 rounded-none px-4 lg:px-8 py-3"></header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <div class="lg:col-span-8 space-y-6">
+      <section class="glass-card rounded-3xl p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h1 class="text-lg sm:text-xl font-bold text-[#3B185F]">ISL Text-to-Sign Visualizer</h1>
+            <p class="text-xs sm:text-sm text-[#645375]">Type words or phrases; known ISL words render as illustrated signs and others fingerspell A–Z / 0–100.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="speedSelect" class="px-2.5 py-2 rounded-xl text-xs min-h-[38px]">
+              <option value="1500">0.75x Slow</option>
+              <option value="1100" selected>1.0x Normal</option>
+              <option value="700">1.5x Fast</option>
+            </select>
+            <button id="playSeqBtn" type="button" class="px-4 py-2 rounded-xl bg-gradient-to-r from-[#3B185F] to-[#A12568] text-white font-semibold text-xs min-h-[38px] cursor-pointer touch-manipulation">
+              ▶ Play Sequence
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[11px] text-[#645375] mr-1">Phrases:</span>
+          <button type="button" data-phrase="HELLO FRIEND" class="phrase-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium cursor-pointer">Hello Friend</button>
+          <button type="button" data-phrase="GOOD MORNING TEACHER" class="phrase-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium cursor-pointer">Good Morning Teacher</button>
+          <button type="button" data-phrase="THANK YOU PLEASE HELP" class="phrase-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium cursor-pointer">Thank You Please Help</button>
+          <button type="button" data-phrase="NAMASTE FAMILY" class="phrase-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium cursor-pointer">Namaste Family</button>
+          <button type="button" data-phrase="HOW ARE YOU TODAY" class="phrase-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium cursor-pointer">How Are You Today</button>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <input id="signInput" type="text" maxlength="80" value="HELLO FRIEND I LOVE YOU"
+            class="flex-1 px-4 py-3 rounded-xl bg-white text-[#111111] text-sm focus:outline-none min-h-[44px]" />
+          <button id="genBtn" type="button" class="px-5 py-3 rounded-xl bg-gradient-to-r from-[#3B185F] to-[#A12568] text-white font-semibold text-sm min-h-[44px] cursor-pointer touch-manipulation">
+            Generate Signs
+          </button>
+        </div>
+
+        <div class="glass-subcard rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div class="flex items-center gap-4">
+            <div id="spotVisual" class="w-24 h-24 rounded-2xl bg-white border border-[#3B185F]/20 p-1.5 shrink-0 overflow-hidden"></div>
+            <div>
+              <span id="spotTag" class="text-[10px] uppercase tracking-wider text-[#A12568] font-bold">Spotlight</span>
+              <h2 id="spotTitle" class="text-lg font-bold text-[#3B185F]">HELLO</h2>
+              <p id="spotDesc" class="text-xs text-[#645375] mt-0.5"></p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="prevStepBtn" type="button" class="px-3 py-2 rounded-xl bg-[#EDE4F5] hover:bg-[#E0D0EE] border border-[#3B185F]/20 text-xs text-[#3B185F] font-bold min-h-[38px] cursor-pointer">◀</button>
+            <span id="stepCounter" class="text-xs font-mono text-[#3B185F] font-bold px-3 py-1.5 rounded-lg bg-white border border-[#3B185F]/20">1 / 1</span>
+            <button id="nextStepBtn" type="button" class="px-3 py-2 rounded-xl bg-[#EDE4F5] hover:bg-[#E0D0EE] border border-[#3B185F]/20 text-xs text-[#3B185F] font-bold min-h-[38px] cursor-pointer">▶</button>
+          </div>
+        </div>
+
+        <div id="sequenceGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
+      </section>
+
+      <section class="glass-card rounded-3xl p-5 sm:p-6 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-[#3B185F]">Sign-to-Text Sentence Builder</h2>
+            <p class="text-xs text-[#645375]">Captured ISL words from your practice sessions appear here.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="speakSentenceBtn" type="button" class="px-4 py-2 rounded-xl bg-gradient-to-r from-[#3B185F] to-[#A12568] text-white font-semibold text-xs min-h-[38px] cursor-pointer touch-manipulation">
+              🔊 Speak Sentence
+            </button>
+            <button id="clearSentenceBtn" type="button" class="px-3 py-2 rounded-xl bg-[#EDE4F5] hover:bg-[#E0D0EE] border border-[#3B185F]/20 text-xs text-[#3B185F] font-bold min-h-[38px] cursor-pointer">
+              Clear
+            </button>
+          </div>
+        </div>
+        <div id="sentenceChips" class="glass-subcard rounded-2xl p-4 min-h-[72px] flex flex-wrap items-center gap-2"></div>
+      </section>
+    </div>
+
+    <aside id="ariaMentorPanel" class="lg:col-span-4"></aside>
+  </main>
+
+  <script type="module">
+    import { initPageShell, showToast } from './js/ui-shell.js';
+    import { WORDS_DICTIONARY, ALPHABET_DICTIONARY, NUMBERS_DICTIONARY, getSignVariant } from './js/curriculum-data.js';
+    import { renderSignVisual } from './js/hand-renderer.js';
+    import { saveProfile } from './js/supabase-client.js';
+    import { AriaMentorController } from './js/aria-mentor.js';
+    import { mountSiteAssistant } from './js/sanket-assistant.js';
+
+    const currentLang = 'ISL';
+    let userProfile = null;
+    let isCloudSync = false;
+    let seqItems = [];
+    let seqIdx = 0;
+    let playTimer = null;
+
+    const aria = new AriaMentorController({ mountSelector: '#ariaMentorPanel', onToast: showToast, enable3D: true });
+    aria.render();
+    mountSiteAssistant({ enable3D: false });
+
+    function buildSequence(raw) {
+      const clean = raw.trim().toUpperCase().replace(/[^A-Z0-9\s]/g, '');
+      if (!clean) return [];
+      const phrases = [
+        { p: 'I LOVE YOU', id: 'w_iloveyou' },
+        { p: 'THANK YOU', id: 'w_thankyou' },
+        { p: 'GOOD MORNING', id: 'w_morning' },
+        { p: 'GOOD AFTERNOON', id: 'w_afternoon' },
+        { p: 'GOOD NIGHT', id: 'w_night' },
+        { p: 'HOW ARE YOU', id: 'w_howareyou' },
+        { p: 'EXCUSE ME', id: 'w_excuseme' }
+      ];
+      let work = clean;
+      phrases.forEach((ph, i) => {
+        work = work.split(ph.p).join(` __PH_${i}__ `);
+      });
+
+      const out = [];
+      work.trim().split(/\s+/).forEach((tok) => {
+        if (tok.startsWith('__PH_')) {
+          const i = parseInt(tok.replace(/\D/g, ''), 10);
+          const w = WORDS_DICTIONARY.find((x) => x.id === phrases[i].id);
+          if (w) {
+            const v = getSignVariant(w, currentLang);
+            out.push({ id: v.id, type: 'Phrase', title: v.word, desc: v.hint, pose: v.pose });
+          }
+          return;
+        }
+
+        const numExact = NUMBERS_DICTIONARY.find((n) => n.shortLabel === tok || n.word === tok);
+        if (numExact) {
+          const v = getSignVariant(numExact, currentLang);
+          out.push({ id: v.id, type: 'Number', title: v.word, desc: v.hint, pose: v.pose });
+          return;
+        }
+
+        const wordHit = WORDS_DICTIONARY.find(
+          (x) => x.word.toUpperCase() === tok || x.word.toUpperCase().split('/').map((s) => s.trim()).includes(tok)
+        );
+        if (wordHit) {
+          const v = getSignVariant(wordHit, currentLang);
+          out.push({ id: v.id, type: 'Word', title: v.word, desc: v.hint, pose: v.pose });
+        } else {
+          for (const ch of tok) {
+            const match =
+              ALPHABET_DICTIONARY.find((a) => a.shortLabel === ch) ||
+              NUMBERS_DICTIONARY.find((n) => n.shortLabel === ch);
+            if (match) {
+              const v = getSignVariant(match, currentLang);
+              out.push({
+                id: v.id,
+                type: match.category === 'alphabet' ? 'Letter' : 'Number',
+                title: v.word,
+                desc: v.hint,
+                pose: v.pose
+              });
+            }
+          }
+        }
+      });
+      return out;
+    }
+
+    function selectStep(i, animateMentor = false) {
+      if (!seqItems.length) return;
+      seqIdx = Math.max(0, Math.min(i, seqItems.length - 1));
+      const item = seqItems[seqIdx];
+
+      document.getElementById('spotVisual').innerHTML = renderSignVisual({
+        id: item.id,
+        word: item.title,
+        pose: item.pose
+      });
+      document.getElementById('spotTag').textContent = `${currentLang} • ${item.type}`;
+      document.getElementById('spotTitle').textContent = item.title;
+      document.getElementById('spotDesc').textContent = item.desc;
+      document.getElementById('stepCounter').textContent = `${seqIdx + 1} / ${seqItems.length}`;
+
+      document.querySelectorAll('#sequenceGrid .seq-card').forEach((card, idx) => {
+        const active = idx === seqIdx;
+        card.classList.toggle('ring-2', active);
+        card.classList.toggle('ring-[#A12568]', active);
+        card.classList.toggle('border-[#A12568]', active);
+      });
+
+      if (animateMentor) {
+        aria.demonstrate({
+          id: item.id,
+          label: item.title,
+          poseConfig: item.pose,
+          autoSpeakSteps: false,
+          lang: currentLang
+        });
+      } else {
+        aria.setPose(item.title, item.pose, currentLang);
+      }
+    }
+
+    function renderSequence() {
+      if (playTimer) {
+        clearInterval(playTimer);
+        playTimer = null;
+      }
+      const txt = document.getElementById('signInput').value;
+      seqItems = buildSequence(txt);
+      const grid = document.getElementById('sequenceGrid');
+
+      if (!seqItems.length) {
+        grid.innerHTML = `<p class="col-span-full text-xs text-[#645375]">Enter text above to generate ISL visual sign cards.</p>`;
+        document.getElementById('stepCounter').textContent = '0 / 0';
+        return;
+      }
+
+      grid.innerHTML = seqItems.map((it, idx) => `
+        <div class="seq-card seq-pick glass-subcard rounded-2xl p-3 flex flex-col justify-between text-center border border-[#3B185F]/20 hover:border-[#A12568] transition cursor-pointer" data-idx="${idx}">
+          <span class="text-[10px] uppercase font-bold text-[#A12568] block mb-1">${it.type}</span>
+          <div class="w-20 h-20 rounded-xl bg-white border border-[#3B185F]/20 mx-auto mb-2 p-1 overflow-hidden">
+            ${renderSignVisual({ id: it.id, word: it.title, pose: it.pose })}
+          </div>
+          <div class="text-xs font-bold text-[#3B185F]">${it.title}</div>
+        </div>
+      `).join('');
+
+      grid.querySelectorAll('.seq-pick').forEach((el) => {
+        el.addEventListener('click', () => {
+          const idx = parseInt(el.dataset.idx, 10);
+          selectStep(idx, false);
+          aria.demonstrate({
+            id: seqItems[idx].id,
+            label: seqItems[idx].title,
+            poseConfig: seqItems[idx].pose,
+            spokenText: `${seqItems[idx].title}. ${seqItems[idx].desc}`,
+            lang: currentLang
+          });
+        });
+      });
+
+      selectStep(0, false);
+    }
+
+    function renderSentence() {
+      const box = document.getElementById('sentenceChips');
+      const list = userProfile?.sentence_history || [];
+      if (!list.length) {
+        box.innerHTML = `<span class="text-xs text-[#645375] italic">No words in sentence yet.</span>`;
+        return;
+      }
+      box.innerHTML = list.map((w, i) => `
+        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#3B185F] text-xs font-semibold text-white" style="color:#FFFFFF !important;">
+          ${w}
+          <button type="button" data-rm="${i}" class="rm-chip text-white cursor-pointer">×</button>
+        </span>
+      `).join('');
+
+      box.querySelectorAll('.rm-chip').forEach((b) => {
+        b.addEventListener('click', async () => {
+          userProfile.sentence_history.splice(parseInt(b.dataset.rm, 10), 1);
+          await saveProfile(userProfile, isCloudSync);
+          renderSentence();
+        });
+      });
+    }
+
+    document.getElementById('genBtn').addEventListener('click', renderSequence);
+    document.getElementById('signInput').addEventListener('input', renderSequence);
+    document.getElementById('prevStepBtn').addEventListener('click', () => selectStep(seqIdx - 1, true));
+    document.getElementById('nextStepBtn').addEventListener('click', () => selectStep(seqIdx + 1, true));
+
+    document.getElementById('playSeqBtn').addEventListener('click', () => {
+      if (!seqItems.length) renderSequence();
+      if (!seqItems.length) return;
+      if (playTimer) clearInterval(playTimer);
+
+      const ms = parseInt(document.getElementById('speedSelect').value, 10) || 1100;
+      let step = 0;
+      selectStep(0, true);
+      aria.speakStepsSlowly([`Signing ${document.getElementById('signInput').value} in ISL`]);
+
+      playTimer = setInterval(() => {
+        step += 1;
+        if (step >= seqItems.length) {
+          clearInterval(playTimer);
+          playTimer = null;
+          return;
+        }
+        selectStep(step, true);
+      }, ms);
+    });
+
+    document.querySelectorAll('.phrase-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.getElementById('signInput').value = btn.dataset.phrase;
+        renderSequence();
+      });
+    });
+
+    document.getElementById('speakSentenceBtn').addEventListener('click', () => {
+      const sentence = (userProfile?.sentence_history || []).join(' ');
+      if (!sentence) return;
+      aria.demonstrate({
+        id: 'w_hello',
+        label: sentence,
+        poseConfig: getSignVariant(WORDS_DICTIONARY[0], currentLang).pose,
+        spokenText: sentence,
+        lang: currentLang
+      });
+    });
+
+    document.getElementById('clearSentenceBtn').addEventListener('click', async () => {
+      if (!userProfile) return;
+      userProfile.sentence_history = [];
+      await saveProfile(userProfile, isCloudSync);
+      renderSentence();
+    });
+
+    window.addEventListener('beforeunload', () => {
+      if (playTimer) clearInterval(playTimer);
+      aria.dispose();
+    });
+
+    renderSequence();
+
+    const shell = await initPageShell({
+      activePage: 'translator.html',
+      onProfileLoaded: (prof) => {
+        userProfile = prof;
+        renderSequence();
+        renderSentence();
+      }
+    });
+    isCloudSync = Boolean(shell?.isCloud);
+  </script>
+</body>
+</html>

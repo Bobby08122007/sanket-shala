@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ISL AI Sign &amp; Voice Session — Sanket Shala</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: { royalplum: '#3B185F', mulberry: '#A12568', pearl: '#FAF7FC', ink: '#1F122B' }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="css/main.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body class="antialiased bg-[#FAF7FC] text-[#1F122B] selection:bg-[#3B185F] selection:text-white min-h-[100dvh] flex flex-col overflow-x-hidden">
+  <header id="sanketHeader" class="sticky top-0 z-30 border-x-0 border-t-0 rounded-none px-4 lg:px-8 py-3"></header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <div class="lg:col-span-8 space-y-6">
+      <section id="aiSignSessionBox" class="glass-card rounded-3xl p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#A12568] animate-pulse"></span>
+              <h1 class="text-base sm:text-lg font-bold text-[#3B185F]">Interactive Voice &amp; ISL Sign AI Session</h1>
+            </div>
+            <p class="text-xs text-[#645375] mt-0.5">Speak or type—AI adapts to how you talk and replies in voice plus ISL sign posture cards.</p>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button id="aiMicBtn" type="button" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#3B185F] to-[#A12568] hover:opacity-95 text-white font-bold text-xs shadow-md min-h-[40px] transition cursor-pointer touch-manipulation">
+              🎤 Speak Now
+            </button>
+            <button id="aiSpeakReplyBtn" type="button" class="px-3.5 py-2 rounded-xl bg-[#EDE4F5] hover:bg-[#E0D0EE] border border-[#3B185F]/20 text-[#3B185F] font-bold text-xs min-h-[40px] transition cursor-pointer touch-manipulation">
+              🔊 Replay Voice
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" data-ai-prompt="Namaste! Can you show me how to sign greetings?" class="ai-quick-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition cursor-pointer">"Namaste &amp; Greetings"</button>
+          <button type="button" data-ai-prompt="I feel stuck—can you help me understand learn and school?" class="ai-quick-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition cursor-pointer">"Help • Learn • School"</button>
+          <button type="button" data-ai-prompt="Show me family and thank you please!" class="ai-quick-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition cursor-pointer">"Family &amp; Thank You"</button>
+        </div>
+
+        <form id="aiPromptForm" class="flex gap-2">
+          <input id="aiPromptInput" type="text" placeholder="Speak or type e.g. 'Hello, how do I sign help?'..."
+            class="flex-1 px-3.5 py-2.5 rounded-xl bg-white text-[#111111] placeholder-[#645375] text-xs sm:text-sm focus:outline-none min-h-[44px] transition" />
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#3B185F] to-[#A12568] hover:opacity-95 text-white font-bold text-xs shadow-md min-h-[44px] transition cursor-pointer touch-manipulation">
+            Send
+          </button>
+        </form>
+
+        <div class="glass-subcard rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span id="aiDetectedTone" class="text-[11px] uppercase tracking-wider font-bold text-[#3B185F]">AI Mentor Response • ISL</span>
+            <span id="aiSpeechStatus" class="text-[11px] text-[#645375]">Ready • ISL</span>
+          </div>
+          <p id="aiReplyText" class="text-xs sm:text-sm text-[#1F122B] leading-relaxed">
+            Tap "Speak Now" or type a phrase to start an interactive voice and ISL sign language session.
+          </p>
+          <div id="aiSignSequenceGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1"></div>
+          <div id="aiActiveSignGuide" class="hidden pt-2 border-t border-[#3B185F]/15 flex flex-wrap items-center justify-between gap-3">
+            <p id="aiActiveSignHint" class="text-xs text-[#1F122B]"></p>
+            <a id="aiOpenPracticeLink" href="practice.html" class="text-xs font-bold text-[#A12568] hover:text-[#3B185F] shrink-0 transition">
+              Practice Sign →
+            </a>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <aside id="ariaMentorPanel" class="lg:col-span-4"></aside>
+  </main>
+
+  <script type="module">
+    import { initPageShell, showToast } from './js/ui-shell.js';
+    import { getSignVariant } from './js/curriculum-data.js';
+    import { AriaMentorController } from './js/aria-mentor.js';
+    import { mountSiteAssistant } from './js/sanket-assistant.js';
+    import { generateSignDialogueReply, speakReply, stopAllMentorAudio, renderSignSequenceCards } from './js/ai-sign-session.js';
+
+    const currentLang = 'ISL';
+    const aria = new AriaMentorController({ mountSelector: '#ariaMentorPanel', onToast: showToast, enable3D: true });
+    aria.render();
+    mountSiteAssistant({ enable3D: false });
+
+    let sessionSigns = [];
+    let activeIdx = 0;
+    let lastSpoken = '';
+    let lastStyle = 'Conversational';
+
+    const toneEl = document.getElementById('aiDetectedTone');
+    const statusEl = document.getElementById('aiSpeechStatus');
+    const replyEl = document.getElementById('aiReplyText');
+    const seqGrid = document.getElementById('aiSignSequenceGrid');
+    const guideBox = document.getElementById('aiActiveSignGuide');
+    const guideHint = document.getElementById('aiActiveSignHint');
+    const practiceLink = document.getElementById('aiOpenPracticeLink');
+    const inputEl = document.getElementById('aiPromptInput');
+    const micBtn = document.getElementById('aiMicBtn');
+
+    function syncMentorGender() {
+      const gender = localStorage.getItem('sanket_shala_assistant_gender') === 'male' ? 'male' : 'female';
+      aria.setGender?.(gender);
+    }
+
+    window.addEventListener('sanket:assistant-changed', () => { stopAllMentorAudio(); syncMentorGender(); });
+    window.addEventListener('storage', () => { stopAllMentorAudio(); syncMentorGender(); });
+    syncMentorGender();
+
+    function selectSign(idx) {
+      if (!sessionSigns.length) return;
+      activeIdx = Math.max(0, Math.min(idx, sessionSigns.length - 1));
+      const chosen = getSignVariant(sessionSigns[activeIdx], currentLang);
+      renderSignSequenceCards(seqGrid, sessionSigns, activeIdx, (nextIdx) => selectSign(nextIdx));
+      aria.setPose(chosen.word, chosen.pose, currentLang);
+      guideBox.classList.remove('hidden');
+      guideHint.textContent = `${chosen.word} (ISL): ${chosen.hint}`;
+      if (practiceLink && chosen.id) practiceLink.href = `practice.html?sign=${encodeURIComponent(chosen.id)}`;
+    }
+
+    function runSessionPrompt(rawText) {
+      const prompt = String(rawText || '').trim();
+      if (!prompt) return;
+      const isMale = localStorage.getItem('sanket_shala_assistant_gender') === 'male';
+      const result = generateSignDialogueReply(prompt, currentLang);
+      lastSpoken = result.spokenText;
+      lastStyle = result.styleLabel || 'Conversational';
+      sessionSigns = Array.isArray(result.signs) ? result.signs : [];
+      toneEl.textContent = `Style: ${lastStyle} • ISL`;
+      replyEl.textContent = lastSpoken;
+      selectSign(0);
+
+      speakReply(lastSpoken, isMale, lastStyle, {
+        playSample: false,
+        onStart: () => { aria.setState('talk'); statusEl.textContent = 'Speaking • ISL'; },
+        onEnd: () => { aria.setState('listen'); statusEl.textContent = 'Ready • ISL'; }
+      });
+    }
+
+    document.getElementById('aiPromptForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const val = (inputEl?.value || '').trim();
+      if (!val) return;
+      inputEl.value = '';
+      runSessionPrompt(val);
+    });
+
+    document.querySelectorAll('.ai-quick-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const phrase = btn.getAttribute('data-ai-prompt') || '';
+        if (inputEl) inputEl.value = phrase;
+        runSessionPrompt(phrase);
+      });
+    });
+
+    document.getElementById('aiSpeakReplyBtn')?.addEventListener('click', () => {
+      const isMale = localStorage.getItem('sanket_shala_assistant_gender') === 'male';
+      speakReply(lastSpoken || replyEl.textContent || '', isMale, lastStyle, {
+        playSample: false,
+        onStart: () => { aria.setState('talk'); statusEl.textContent = 'Speaking • ISL'; },
+        onEnd: () => { aria.setState('listen'); statusEl.textContent = 'Ready • ISL'; }
+      });
+    });
+
+    const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRecognitionCtor && micBtn) {
+      const rec = new SpeechRecognitionCtor();
+      rec.lang = 'en-IN';
+      let listening = false;
+      rec.onstart = () => { listening = true; micBtn.textContent = '🛑 Listening...'; aria.setState('listen'); statusEl.textContent = 'Listening...'; };
+      rec.onresult = (ev) => { const spoken = ev.results?.[0]?.[0]?.transcript || ''; if (spoken.trim()) runSessionPrompt(spoken); };
+      rec.onerror = () => { listening = false; micBtn.textContent = '🎤 Speak Now'; statusEl.textContent = 'Mic unavailable'; };
+      rec.onend = () => { listening = false; micBtn.textContent = '🎤 Speak Now'; };
+      micBtn.addEventListener('click', () => {
+        stopAllMentorAudio();
+        if (listening) rec.stop();
+        else { try { rec.start(); } catch { showToast('Microphone blocked.', 'error'); } }
+      });
+    }
+
+    window.addEventListener('beforeunload', () => { stopAllMentorAudio(); aria.dispose(); });
+    await initPageShell({ activePage: 'session.html' });
+  </script>
+</body>
+</html>

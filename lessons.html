@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ISL Lessons &amp; Mastery Track — Sanket Shala</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: { royalplum: '#3B185F', mulberry: '#A12568', pearl: '#FAF7FC', ink: '#1F122B' }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="css/main.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body class="antialiased bg-[#FAF7FC] text-[#1F122B] selection:bg-[#3B185F] selection:text-white min-h-[100dvh] flex flex-col overflow-x-hidden">
+  <header id="sanketHeader" class="sticky top-0 z-30 border-x-0 border-t-0 rounded-none px-4 lg:px-8 py-3"></header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <div class="lg:col-span-8 space-y-6">
+      <!-- Streak & Trophy Vault -->
+      <section class="glass-card rounded-3xl p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+          <div>
+            <h1 class="text-lg sm:text-xl font-bold text-[#3B185F]">Daily Streak &amp; Trophy Vault</h1>
+            <p class="text-xs sm:text-sm text-[#645375]">Master 100+ ISL signs from Stage 1 Alphabets to Stage 5 Everyday Expressions.</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="glass-subcard px-4 py-2.5 rounded-2xl text-center">
+              <div id="streakCountBox" class="text-lg font-extrabold text-[#3B185F]">1 🔥</div>
+              <div class="text-[11px] text-[#645375]">Day Streak</div>
+            </div>
+            <div class="glass-subcard px-4 py-2.5 rounded-2xl text-center">
+              <div id="xpTotalBox" class="text-lg font-extrabold text-[#3B185F]">0 XP</div>
+              <div class="text-[11px] text-[#645375]">Total XP</div>
+            </div>
+          </div>
+        </div>
+        <div id="trophyGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+      </section>
+
+      <!-- Progressive Curriculum -->
+      <section class="glass-card rounded-3xl p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-[#3B185F]">Progressive ISL Curriculum</h2>
+            <p id="lessonSubCaption" class="text-xs text-[#645375]">Viewing ISL signs • Stage 1: Alphabet (A–Z)</p>
+          </div>
+          <div class="flex items-center gap-1.5 bg-[#F3EDF8] p-1 rounded-xl border border-[#3B185F]/15">
+            <button type="button" data-status="all" class="status-btn px-2.5 py-1 rounded-lg bg-[#3B185F] text-white font-semibold text-[11px] cursor-pointer">All</button>
+            <button type="button" data-status="unmastered" class="status-btn px-2.5 py-1 rounded-lg text-[#3B185F] font-semibold text-[11px] cursor-pointer">To Learn</button>
+            <button type="button" data-status="mastered" class="status-btn px-2.5 py-1 rounded-lg text-[#3B185F] font-semibold text-[11px] cursor-pointer">Mastered</button>
+          </div>
+        </div>
+
+        <!-- Stage Filter Tabs -->
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" data-cat="alphabet" class="cat-btn px-3 py-2 rounded-xl bg-gradient-to-r from-[#3B185F] to-[#A12568] text-white font-semibold text-xs min-h-[38px] cursor-pointer">1. Alphabet (26)</button>
+          <button type="button" data-cat="numbers" class="cat-btn px-3 py-2 rounded-xl font-semibold text-xs min-h-[38px] cursor-pointer">2. Numbers (14)</button>
+          <button type="button" data-cat="greetings" class="cat-btn px-3 py-2 rounded-xl font-semibold text-xs min-h-[38px] cursor-pointer">3. Greetings (17)</button>
+          <button type="button" data-cat="daily" class="cat-btn px-3 py-2 rounded-xl font-semibold text-xs min-h-[38px] cursor-pointer">4. Daily &amp; Family (24)</button>
+          <button type="button" data-cat="actions" class="cat-btn px-3 py-2 rounded-xl font-semibold text-xs min-h-[38px] cursor-pointer">5. Actions &amp; Time (24)</button>
+          <button type="button" data-cat="all" class="cat-btn px-3 py-2 rounded-xl font-semibold text-xs min-h-[38px] cursor-pointer">All Signs (105)</button>
+        </div>
+
+        <!-- Search Bar -->
+        <input id="signSearchInput" type="search" placeholder="Search any letter, number, word, or hand gesture (e.g., A, 100, NAMASTE, MOTHER, WHERE, TEA)..."
+          class="w-full px-3.5 py-2.5 rounded-xl bg-white text-[#111111] placeholder-[#645375] border border-[#3B185F]/15 text-xs sm:text-sm focus:outline-none focus:border-[#A12568] min-h-[44px]" />
+
+        <div id="lessonList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </section>
+    </div>
+
+    <!-- Right Sidebar -->
+    <aside id="lessonsSidePanel" class="lg:col-span-4 space-y-4 lg:sticky lg:top-20">
+      <div class="glass-card rounded-3xl p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-[#3B185F]">Mastery &amp; Practice Readiness</h2>
+          <span id="activeLangBadge" class="text-[10px] uppercase tracking-wider font-bold px-2.5 py-0.5 rounded bg-[#3B185F] text-white">ISL</span>
+        </div>
+
+        <!-- Overall Progress Bar -->
+        <div class="space-y-1.5">
+          <div class="flex justify-between text-xs">
+            <span class="font-medium text-[#645375]">Overall Completion</span>
+            <span id="overallPercentLabel" class="font-bold text-[#A12568]">0%</span>
+          </div>
+          <div class="w-full h-2.5 rounded-full bg-[#EDE4F5] overflow-hidden">
+            <div id="overallProgressBar" class="h-full bg-gradient-to-r from-[#3B185F] to-[#A12568] transition-all duration-300" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <p class="text-xs text-[#645375] leading-relaxed">
+          Follow the 5 progressive stages or jump straight into any sign to practice live with Paru or Uday using real-time webcam tracking.
+        </p>
+
+        <a id="nextRecommendedBtn" href="practice.html" class="block w-full text-center py-3 px-4 rounded-xl bg-gradient-to-r from-[#3B185F] to-[#A12568] hover:opacity-95 text-white font-bold text-xs min-h-[44px] flex items-center justify-center transition shadow-sm">
+          Practice Next Recommended Sign →
+        </a>
+
+        <!-- Stage Breakdown -->
+        <div id="stageProgressList" class="pt-3 border-t border-[#3B185F]/15 space-y-2 text-xs"></div>
+
+        <div class="pt-3 border-t border-[#3B185F]/15 space-y-2 text-xs">
+          <div class="flex justify-between"><span>Mastered ISL Signs</span><span id="sideMasteredCount" class="font-bold text-[#3B185F]">0</span></div>
+          <div class="flex justify-between"><span>Total Signs in Track</span><span id="sideTotalCount" class="font-bold text-[#3B185F]">105</span></div>
+          <div class="flex justify-between"><span>Selected Mentor</span><span id="sideMentorName" class="font-bold text-[#3B185F]">Paru (Female)</span></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script type="module">
+    import { initPageShell } from './js/ui-shell.js';
+    import {
+      LEARNING_TRACK,
+      FULL_CURRICULUM,
+      WORDS_DICTIONARY,
+      ALPHABET_DICTIONARY,
+      NUMBERS_DICTIONARY,
+      TROPHY_TIERS,
+      getSignVariant
+    } from './js/curriculum-data.js';
+    import { getActiveProfile } from './js/supabase-client.js';
+    import { renderSignVisual } from './js/hand-renderer.js';
+    import { mountSiteAssistant } from './js/sanket-assistant.js';
+
+    const GENDER_KEY = 'sanket_shala_assistant_gender';
+    const track = Array.isArray(LEARNING_TRACK) && LEARNING_TRACK.length ? LEARNING_TRACK : FULL_CURRICULUM;
+    const validTrackIds = new Set(track.map((item) => String(item.id || '').trim().toLowerCase()));
+    const currentLang = 'ISL';
+    let currentCat = 'alphabet';
+    let statusFilter = 'all';
+    let searchQuery = '';
+    let userProfile = { xp: 0, streak: 1, preferred_language: 'ISL', mastered_isl: [] };
+    let shellApi = null;
+
+    mountSiteAssistant();
+
+    function syncMentorReadout() {
+      const gender = localStorage.getItem(GENDER_KEY) === 'male' ? 'male' : 'female';
+      const el = document.getElementById('sideMentorName');
+      if (el) el.textContent = gender === 'male' ? 'Uday (Male)' : 'Paru (Female)';
+    }
+
+    function getMasteredSet() {
+      const rawList = Array.isArray(userProfile?.mastered_isl) ? userProfile.mastered_isl : [];
+      const uniqueIds = new Set();
+      for (const entry of rawList) {
+        const normalized = String(entry || '').trim().toLowerCase();
+        if (normalized && validTrackIds.has(normalized)) {
+          uniqueIds.add(normalized);
+        }
+      }
+      return uniqueIds;
+    }
+
+    function renderStageBreakdown(masteredSet) {
+      const stages = [
+        { key: 'alphabet', label: 'Stage 1 • Alphabet', items: ALPHABET_DICTIONARY },
+        { key: 'numbers', label: 'Stage 2 • Numbers', items: NUMBERS_DICTIONARY },
+        { key: 'greetings', label: 'Stage 3 • Greetings', items: WORDS_DICTIONARY.filter((w) => w.category === 'greetings') },
+        { key: 'daily', label: 'Stage 4 • Daily & Family', items: WORDS_DICTIONARY.filter((w) => w.category === 'daily') },
+        { key: 'actions', label: 'Stage 5 • Actions & Time', items: WORDS_DICTIONARY.filter((w) => w.category === 'actions') }
+      ];
+
+      document.getElementById('stageProgressList').innerHTML = stages.map((st) => {
+        const doneCount = st.items.filter((i) => masteredSet.has(String(i.id || '').toLowerCase())).length;
+        const total = st.items.length;
+        return `
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="text-[#645375] font-medium">${st.label}</span>
+            <span class="font-bold ${doneCount === total && total > 0 ? 'text-[#A12568]' : 'text-[#3B185F]'}">${doneCount}/${total}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderStatsAndTrophies() {
+      const xp = Math.max(0, Number(userProfile?.xp || 0));
+      const streak = Math.max(1, Number(userProfile?.streak || 1));
+      const masteredSet = getMasteredSet();
+      const totalSigns = track.length;
+      const pct = totalSigns > 0 ? Math.round((masteredSet.size / totalSigns) * 100) : 0;
+
+      document.getElementById('streakCountBox').textContent = `${streak} 🔥`;
+      document.getElementById('xpTotalBox').textContent = `${xp} XP`;
+      document.getElementById('sideMasteredCount').textContent = `${masteredSet.size} / ${totalSigns}`;
+      document.getElementById('sideTotalCount').textContent = `${totalSigns} signs`;
+      document.getElementById('overallPercentLabel').textContent = `${pct}%`;
+      document.getElementById('overallProgressBar').style.width = `${pct}%`;
+
+      const nextUnmastered = track.find((item) => !masteredSet.has(String(item.id || '').toLowerCase())) || track[0];
+      const nextBtn = document.getElementById('nextRecommendedBtn');
+      if (nextBtn && nextUnmastered) {
+        nextBtn.href = `practice.html?sign=${encodeURIComponent(nextUnmastered.id)}`;
+        nextBtn.textContent = `Practice Next: ${nextUnmastered.word} →`;
+      }
+
+      renderStageBreakdown(masteredSet);
+
+      document.getElementById('trophyGrid').innerHTML = (TROPHY_TIERS || []).map((tier) => {
+        const xpNeeded = Number(tier.xpRequired ?? 0);
+        const unlocked = xp >= xpNeeded;
+        return `
+          <div class="glass-subcard rounded-2xl p-3.5 border ${unlocked ? 'border-[#A12568] bg-[#EDE4F5]' : 'border-[#3B185F]/15 opacity-70'}">
+            <div class="text-xl mb-1.5">${tier.badge || '🏆'}</div>
+            <div class="text-xs font-bold text-[#3B185F]">${tier.name}</div>
+            <div class="text-[11px] text-[#645375] mt-0.5">${tier.desc}</div>
+            <div class="mt-2 text-[10px] font-bold uppercase tracking-wider ${unlocked ? 'text-[#A12568]' : 'text-[#645375]'}">
+              ${unlocked ? 'Unlocked' : `Locked • ${xpNeeded} XP`}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function getFilteredItems(masteredSet) {
+      let base =
+        currentCat === 'all'
+          ? track
+          : currentCat === 'alphabet'
+          ? ALPHABET_DICTIONARY
+          : currentCat === 'numbers'
+          ? NUMBERS_DICTIONARY
+          : WORDS_DICTIONARY.filter((w) => w.category === currentCat);
+
+      const q = searchQuery.trim().toLowerCase();
+      if (q) {
+        base = track.filter(
+          (item) =>
+            String(item.word || '').toLowerCase().includes(q) ||
+            String(item.shortLabel || '').toLowerCase().includes(q) ||
+            String(item.stageLabel || '').toLowerCase().includes(q) ||
+            String(item.isl?.hint || '').toLowerCase().includes(q)
+        );
+      }
+
+      if (statusFilter === 'mastered') {
+        return base.filter((item) => masteredSet.has(String(item.id || '').toLowerCase()));
+      }
+      if (statusFilter === 'unmastered') {
+        return base.filter((item) => !masteredSet.has(String(item.id || '').toLowerCase()));
+      }
+      return base;
+    }
+
+    function renderLessons() {
+      const q = searchQuery.trim();
+      const masteredSet = getMasteredSet();
+      const items = getFilteredItems(masteredSet).map((raw) => getSignVariant(raw, currentLang));
+
+      document.getElementById('lessonSubCaption').textContent = q
+        ? `Showing ${items.length} ISL sign(s) matching "${q}"`
+        : `Viewing ${items.length} ISL signs • Category: ${currentCat.toUpperCase()}`;
+
+      document.querySelectorAll('.cat-btn').forEach((btn) => {
+        const active = !q && btn.getAttribute('data-cat') === currentCat;
+        btn.className = active
+          ? 'cat-btn px-3 py-2 rounded-xl bg-gradient-to-r from-[#3B185F] to-[#A12568] text-white font-semibold text-xs shadow-sm min-h-[38px] cursor-pointer'
+          : 'cat-btn px-3 py-2 rounded-xl bg-[#EDE4F5] hover:bg-[#E0D0EE] border border-[#3B185F]/20 text-[#3B185F] font-semibold text-xs min-h-[38px] cursor-pointer';
+      });
+
+      document.querySelectorAll('.status-btn').forEach((btn) => {
+        const active = btn.getAttribute('data-status') === statusFilter;
+        btn.className = active
+          ? 'status-btn px-2.5 py-1 rounded-lg bg-[#3B185F] text-white font-semibold text-[11px] cursor-pointer'
+          : 'status-btn px-2.5 py-1 rounded-lg text-[#3B185F] hover:bg-white/60 font-semibold text-[11px] cursor-pointer';
+      });
+
+      const listEl = document.getElementById('lessonList');
+
+      if (!items.length) {
+        listEl.innerHTML = `<p class="text-xs text-[#645375] col-span-2 py-4">No matching signs found for this filter.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = items.map((item) => {
+        const done = masteredSet.has(String(item.id || '').toLowerCase());
+        return `
+          <a href="practice.html?sign=${encodeURIComponent(item.id)}"
+            class="glass-subcard rounded-2xl p-3.5 flex items-center justify-between gap-3 border ${done ? 'border-[#A12568] bg-[#F7EFFB]' : 'border-[#3B185F]/15 hover:border-[#A12568]'} transition">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-14 h-14 rounded-xl bg-white border border-[#3B185F]/20 p-1 shrink-0 overflow-hidden flex items-center justify-center">
+                ${renderSignVisual(item)}
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-sm font-bold text-[#3B185F] truncate">${item.word}</span>
+                  <span class="text-[10px] font-bold text-[#A12568] shrink-0">+${item.xp} XP</span>
+                </div>
+                <p class="text-[10px] font-medium text-[#645375] truncate">${item.stageLabel || ''}</p>
+                <p class="text-[11px] text-[#1F122B] truncate">${item.hint || 'Tap to practice'}</p>
+              </div>
+            </div>
+            <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg shrink-0 ${done ? 'bg-[#3B185F] text-white' : 'bg-white text-[#3B185F] border border-[#3B185F]/25'}" style="${done ? 'color:#FFFFFF !important;' : ''}">
+              ${done ? 'Mastered ✓' : 'Practice'}
+            </span>
+          </a>
+        `;
+      }).join('');
+    }
+
+    function applyProfileUpdate(prof) {
+      if (prof && typeof prof === 'object') {
+        userProfile = { ...userProfile, ...prof };
+      }
+      renderStatsAndTrophies();
+      renderLessons();
+      shellApi?.refreshStats?.();
+    }
+
+    async function syncLatestProfileFromStorage() {
+      try {
+        const res = await getActiveProfile();
+        if (res?.profile) {
+          applyProfileUpdate(res.profile);
+        }
+      } catch {}
+    }
+
+    document.querySelectorAll('.cat-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentCat = btn.getAttribute('data-cat') || 'alphabet';
+        document.getElementById('signSearchInput').value = '';
+        searchQuery = '';
+        renderLessons();
+      });
+    });
+
+    document.querySelectorAll('.status-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        statusFilter = btn.getAttribute('data-status') || 'all';
+        renderLessons();
+      });
+    });
+
+    document.getElementById('signSearchInput').addEventListener('input', (e) => {
+      searchQuery = e.target.value || '';
+      renderLessons();
+    });
+
+    window.addEventListener('sanket:assistant-changed', syncMentorReadout);
+    window.addEventListener('sanket:profile-updated', (e) => applyProfileUpdate(e?.detail?.profile));
+    window.addEventListener('storage', syncLatestProfileFromStorage);
+    window.addEventListener('pageshow', syncLatestProfileFromStorage);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') syncLatestProfileFromStorage();
+    });
+
+    syncMentorReadout();
+    renderStatsAndTrophies();
+    renderLessons();
+
+    shellApi = await initPageShell({
+      activePage: 'lessons.html',
+      onProfileLoaded: (prof) => applyProfileUpdate(prof)
+    });
+  </script>
+</body>
+</html>

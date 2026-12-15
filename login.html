@@ -1,0 +1,301 @@
+<!-- login.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In — Sanket Shala</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            royalplum: '#3B185F',
+            mulberry: '#A12568',
+            pearl: '#FAF7FC',
+            ink: '#1F122B'
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="css/main.css" />
+</head>
+<body class="antialiased bg-[#FAF7FC] text-[#1F122B] selection:bg-[#3B185F] selection:text-white min-h-[100dvh] flex items-center justify-center p-4 overflow-x-hidden">
+  <div class="glass-card bg-white border border-[#3B185F]/20 rounded-3xl w-full max-w-md p-6 sm:p-8 relative overflow-hidden shadow-xl">
+    <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#2A0E47] via-[#3B185F] to-[#A12568]"></div>
+
+    <div class="flex items-center justify-between mb-6">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-[#3B185F] border border-[#A12568]/40 flex items-center justify-center glow-blue-sm animate-lavender-float">
+          <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 11.5V14m0-2.5v-6a1.5 1.5 0 113 0m-3 6a1.5 1.5 0 00-3 0v2a7.5 7.5 0 0015 0v-5a1.5 1.5 0 00-3 0m-6-3V11m0-5.5v-1a1.5 1.5 0 013 0v1m0 0V11m0-5.5a1.5 1.5 0 013 0v3m0 0V11" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold text-[#3B185F]">Sanket <span class="text-[#A12568]">Shala</span></h1>
+          <p id="authModeStatus" class="text-xs text-[#645375]">Verified Gmail Required for Cloud Sync</p>
+        </div>
+      </div>
+      <a href="index.html" class="text-xs text-[#3B185F] hover:text-[#A12568] hover:-translate-x-0.5 font-semibold transition">← Home</a>
+    </div>
+
+    <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F3EDF8] border border-[#3B185F]/20 mb-5">
+      <button id="tabSignIn" type="button" class="py-2.5 rounded-lg text-xs font-bold text-white bg-gradient-to-r from-[#3B185F] to-[#A12568] shadow-sm min-h-[40px] transition cursor-pointer">Sign In</button>
+      <button id="tabSignUp" type="button" class="py-2.5 rounded-lg text-xs font-semibold text-[#3B185F] hover:bg-[#E7DCF2] min-h-[40px] transition cursor-pointer">Create Account</button>
+    </div>
+
+    <form id="authForm" class="space-y-4" novalidate>
+      <div id="signupFields" class="hidden space-y-4">
+        <div>
+          <label for="fullName" class="block text-xs font-semibold text-[#1F122B] mb-1">Full Name</label>
+          <input id="fullName" type="text" placeholder="Your full name" autocomplete="name"
+            class="w-full px-4 py-3 rounded-xl bg-white text-[#111111] placeholder-[#645375] border border-[#3B185F]/25 focus:border-[#A12568] text-sm focus:outline-none min-h-[44px] transition" />
+        </div>
+        <div>
+          <label for="username" class="block text-xs font-semibold text-[#1F122B] mb-1">Username</label>
+          <input id="username" type="text" placeholder="sanket_learner" autocomplete="username"
+            class="w-full px-4 py-3 rounded-xl bg-white text-[#111111] placeholder-[#645375] border border-[#3B185F]/25 focus:border-[#A12568] text-sm focus:outline-none min-h-[44px] transition" />
+        </div>
+      </div>
+
+      <div>
+        <label for="email" class="block text-xs font-semibold text-[#1F122B] mb-1">Gmail Address (@gmail.com)</label>
+        <input id="email" type="email" required placeholder="yourname@gmail.com" autocomplete="email"
+          class="w-full px-4 py-3 rounded-xl bg-white text-[#111111] placeholder-[#645375] border border-[#3B185F]/25 focus:border-[#A12568] text-sm focus:outline-none min-h-[44px] transition" />
+      </div>
+
+      <div>
+        <label for="password" class="block text-xs font-semibold text-[#1F122B] mb-1">Password</label>
+        <input id="password" type="password" required minlength="6" placeholder="••••••••" autocomplete="current-password"
+          class="w-full px-4 py-3 rounded-xl bg-white text-[#111111] placeholder-[#645375] border border-[#3B185F]/25 focus:border-[#A12568] text-sm focus:outline-none min-h-[44px] transition" />
+      </div>
+
+      <p id="authFeedback" class="hidden text-xs rounded-xl p-3 leading-relaxed" role="status" aria-live="polite"></p>
+
+      <button id="submitAuthBtn" type="submit"
+        class="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#3B185F] to-[#A12568] hover:opacity-95 hover:-translate-y-0.5 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0 text-white font-bold text-sm shadow-lg min-h-[46px] transition cursor-pointer">
+        Sign In to Sanket Shala
+      </button>
+    </form>
+
+    <div class="mt-4 space-y-2.5">
+      <button id="googleOAuthBtn" type="button"
+        class="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-[#FAF7FC] border border-[#3B185F]/30 hover:-translate-y-0.5 text-xs font-bold text-[#3B185F] min-h-[44px] transition cursor-pointer flex items-center justify-center gap-2">
+        <span class="font-extrabold text-[#A12568]">G</span> Continue with Google
+      </button>
+
+      <button id="guestTrialBtn" type="button"
+        class="w-full py-2.5 px-4 rounded-xl bg-[#EDE4F5] hover:bg-[#E0D0EE] border border-[#3B185F]/20 hover:-translate-y-0.5 text-xs font-semibold text-[#3B185F] min-h-[44px] transition cursor-pointer">
+        Start 15-Min Free Guest Trial
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const tabSignIn = document.getElementById('tabSignIn');
+      const tabSignUp = document.getElementById('tabSignUp');
+      const signupFields = document.getElementById('signupFields');
+      const submitBtn = document.getElementById('submitAuthBtn');
+      const passwordInput = document.getElementById('password');
+      const feedback = document.getElementById('authFeedback');
+      const guestBtn = document.getElementById('guestTrialBtn');
+
+      const ACTIVE_TAB_CLS = 'py-2.5 rounded-lg text-xs font-bold text-white bg-gradient-to-r from-[#3B185F] to-[#A12568] shadow-sm min-h-[40px] transition cursor-pointer';
+      const INACTIVE_TAB_CLS = 'py-2.5 rounded-lg text-xs font-semibold text-[#3B185F] hover:bg-[#E7DCF2] min-h-[40px] transition cursor-pointer';
+
+      const BLOCKED_NAMES = [
+        'test', 'fake', 'dummy', 'asdf', 'qwerty', 'admin', 'nobody',
+        'noreply', 'no-reply', 'temp', 'tempmail', 'mailinator', 'abc', 'xyz'
+      ];
+
+      function isOnlyDigits(str) {
+        if (!str) return false;
+        for (let i = 0; i < str.length; i++) {
+          const code = str.charCodeAt(i);
+          if (code < 48 || code > 57) return false;
+        }
+        return true;
+      }
+
+      window.__sanketAuthUI = {
+        isSignUp: false,
+        setBusy(busy) {
+          if (!submitBtn) return;
+          submitBtn.disabled = Boolean(busy);
+          if (busy) {
+            submitBtn.dataset.prevLabel = submitBtn.textContent;
+            submitBtn.textContent = window.__sanketAuthUI.isSignUp ? 'Creating Account...' : 'Signing In...';
+          } else if (submitBtn.dataset.prevLabel) {
+            submitBtn.textContent = submitBtn.dataset.prevLabel;
+          }
+        },
+        clearMsg() {
+          if (!feedback) return;
+          feedback.textContent = '';
+          feedback.classList.add('hidden');
+        },
+        showMsg(msg, isErr) {
+          if (!feedback) return;
+          feedback.textContent = msg;
+          feedback.className = isErr
+            ? 'text-xs rounded-xl p-3 leading-relaxed bg-[#A12568] text-white shadow-sm'
+            : 'text-xs rounded-xl p-3 leading-relaxed bg-[#3B185F] text-white shadow-sm';
+          feedback.classList.remove('hidden');
+        },
+        validateStrictGmail(rawEmail) {
+          const email = (rawEmail || '').trim().toLowerCase();
+          if (!email.endsWith('@gmail.com') || email.indexOf('@') !== email.lastIndexOf('@')) {
+            return { valid: false, reason: 'Please enter a valid @gmail.com address.' };
+          }
+          const localPart = email.slice(0, email.indexOf('@'));
+          const baseName = localPart.split('+')[0];
+          if (!localPart || /\s/.test(localPart) || baseName.length < 3 || baseName.length > 30) {
+            return { valid: false, reason: 'Please enter a valid Gmail address (3–30 characters before @gmail.com).' };
+          }
+          if (BLOCKED_NAMES.includes(baseName) || isOnlyDigits(baseName)) {
+            return { valid: false, reason: 'Please use a real personal @gmail.com address rather than a placeholder.' };
+          }
+          return { valid: true, email };
+        }
+      };
+
+      function setMode(signUpMode) {
+        window.__sanketAuthUI.isSignUp = signUpMode;
+        if (signUpMode) {
+          tabSignUp.className = ACTIVE_TAB_CLS;
+          tabSignIn.className = INACTIVE_TAB_CLS;
+          signupFields.classList.remove('hidden');
+          passwordInput.setAttribute('autocomplete', 'new-password');
+          submitBtn.textContent = 'Create & Verify Gmail Account';
+        } else {
+          tabSignIn.className = ACTIVE_TAB_CLS;
+          tabSignUp.className = INACTIVE_TAB_CLS;
+          signupFields.classList.add('hidden');
+          passwordInput.setAttribute('autocomplete', 'current-password');
+          submitBtn.textContent = 'Sign In to Sanket Shala';
+        }
+        window.__sanketAuthUI.clearMsg();
+      }
+
+      tabSignIn.addEventListener('click', function () { setMode(false); });
+      tabSignUp.addEventListener('click', function () { setMode(true); });
+
+      document.getElementById('authForm').addEventListener('input', function () {
+        window.__sanketAuthUI.clearMsg();
+      });
+
+      guestBtn.addEventListener('click', function () {
+        localStorage.setItem('sanket_guest_trial_start', String(Date.now()));
+        window.location.href = 'practice.html';
+      });
+    })();
+  </script>
+
+  <script type="module">
+    const statusEl = document.getElementById('authModeStatus');
+    const ui = window.__sanketAuthUI;
+
+    let authModule = null;
+    try {
+      authModule = await import('./js/supabase-client.js');
+    } catch {
+      if (statusEl) {
+        statusEl.textContent = '15-Min Guest Trial & Gmail Check Active (Configure js/supabase-client.js for Cloud)';
+      }
+    }
+
+    const supabase = authModule ? authModule.supabase : null;
+
+    document.getElementById('googleOAuthBtn')?.addEventListener('click', async () => {
+      if (!authModule || !supabase || typeof authModule.signInWithGoogle !== 'function') {
+        ui.showMsg('Configure js/supabase-client.js with your Supabase keys to enable Google Sign-In.', true);
+        return;
+      }
+      try {
+        await authModule.signInWithGoogle();
+      } catch (err) {
+        ui.showMsg(err?.message || 'Could not start Google Sign-In.', true);
+      }
+    });
+
+    function formatAuthError(err, isSignUp) {
+      const rawMessage = err && err.message ? String(err.message) : '';
+      const lower = rawMessage.toLowerCase();
+
+      if (lower.includes('invalid login credentials')) {
+        return 'Incorrect password or email. Double-check your password (and check browser autofill) or reset the user password in Supabase.';
+      }
+      if (lower.includes('email not confirmed')) {
+        return 'Your Gmail is not verified yet. Open the confirmation email in your Gmail inbox (and spam folder) and click the verification link first.';
+      }
+      if (lower.includes('already registered') || lower.includes('user already exists')) {
+        return 'An account with this Gmail address already exists. Switch to Sign In and enter your password.';
+      }
+      if (lower.includes('password') && lower.includes('least')) {
+        return rawMessage;
+      }
+
+      if (rawMessage) {
+        return isSignUp
+          ? `Could not create account: ${rawMessage}`
+          : `Could not sign in: ${rawMessage}`;
+      }
+
+      return isSignUp
+        ? 'Could not create account. Please check your details and try again.'
+        : 'Could not sign in. Please check your email and password and try again.';
+    }
+
+    document.getElementById('authForm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const check = ui.validateStrictGmail(document.getElementById('email').value);
+      const password = document.getElementById('password').value;
+      const fullName = document.getElementById('fullName').value.trim();
+      const username = document.getElementById('username').value.trim().toLowerCase().replace(/\s+/g, '_');
+
+      if (!check.valid) {
+        ui.showMsg(check.reason, true);
+        return;
+      }
+      if (password.length < 6) {
+        ui.showMsg('Password must be at least 6 characters long.', true);
+        return;
+      }
+      if (ui.isSignUp && (!fullName || !username)) {
+        ui.showMsg('Please enter both your Full Name and Username.', true);
+        return;
+      }
+      if (!authModule || !supabase) {
+        ui.showMsg('Supabase client is not ready yet. You can click "Start 15-Min Free Guest Trial" or configure js/supabase-client.js.', true);
+        return;
+      }
+
+      ui.setBusy(true);
+      try {
+        if (ui.isSignUp) {
+          await authModule.signUpWithEmail(check.email, password, fullName, username);
+          ui.showMsg(
+            'Verification email sent to ' + check.email + '. Check your Gmail inbox (and spam folder) and click the confirmation link, then sign in with your password.',
+            false
+          );
+        } else {
+          await authModule.signInWithEmail(check.email, password);
+          localStorage.removeItem('sanket_guest_trial_start');
+          window.location.href = 'practice.html';
+        }
+      } catch (err) {
+        ui.showMsg(formatAuthError(err, ui.isSignUp), true);
+      } finally {
+        ui.setBusy(false);
+      }
+    });
+  </script>
+</body>
+</html>

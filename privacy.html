@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — Sanket Shala</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: { royalplum: '#3B185F', mulberry: '#A12568', pearl: '#FAF7FC', ink: '#1F122B' }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="css/main.css" />
+</head>
+<body class="antialiased bg-[#FAF7FC] text-[#1F122B] selection:bg-[#3B185F] selection:text-white min-h-[100dvh] flex flex-col">
+  <main class="flex-1 max-w-3xl w-full mx-auto p-4 sm:p-8 space-y-6">
+    <div class="glass-card rounded-3xl p-6 sm:p-8 space-y-5">
+      <div class="flex items-center justify-between gap-3 border-b border-[#3B185F]/15 pb-4">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold text-[#3B185F]">Privacy Policy — Sanket Shala</h1>
+          <p class="text-xs text-[#645375] mt-0.5">Last updated: December 2026</p>
+        </div>
+        <a href="index.html" class="px-3.5 py-2 rounded-xl bg-[#EDE4F5] hover:bg-[#E0D0EE] text-xs font-bold text-[#3B185F] transition">← Back</a>
+      </div>
+
+      <div class="space-y-4 text-xs sm:text-sm text-[#1F122B] leading-relaxed">
+        <div class="glass-subcard rounded-2xl p-4 space-y-1.5">
+          <h2 class="font-bold text-[#3B185F]">1. Camera &amp; Hand Landmark Processing (Local Browser Only)</h2>
+          <p>Sanket Shala uses MediaPipe in your browser to detect 21-point hand landmarks in real time. Webcam video frames are processed locally on your device and are never recorded, transmitted, or stored on any external server.</p>
+        </div>
+
+        <div class="glass-subcard rounded-2xl p-4 space-y-1.5">
+          <h2 class="font-bold text-[#3B185F]">2. Google OAuth &amp; Account Data</h2>
+          <p>When you sign in with Google or Gmail via Supabase Authentication, we receive your basic account identifier, email address, and display name solely to sync your Indian Sign Language (ISL) learning progress (XP, daily streak, and mastered signs) across devices.</p>
+        </div>
+
+        <div class="glass-subcard rounded-2xl p-4 space-y-1.5">
+          <h2 class="font-bold text-[#3B185F]">3. Local Browser Storage</h2>
+          <p>We store mentor voice preferences (Paru or Uday), guest trial timestamps, and optional custom k-NN sign training samples locally in your browser storage. You can clear custom samples anytime from the Practice Studio.</p>
+        </div>
+
+        <div class="glass-subcard rounded-2xl p-4 space-y-1.5">
+          <h2 class="font-bold text-[#3B185F]">4. Data Security &amp; Contact</h2>
+          <p>Cloud profile data is protected by Supabase Row Level Security (RLS) so only you can read or update your progress. For questions or account deletion requests, use the Support form on the <a href="about.html" class="font-bold text-[#A12568] underline">About &amp; Support</a> page.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
