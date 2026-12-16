@@ -1,4 +1,4 @@
-// js/landmark-classifier.js — ISL Classifier (Static + Motion Trajectories + Live Custom Trainer)
+// js/landmark-classifier.js — ISL Classifier (Seeded k-NN + Full Curriculum Fallback & Display)
 export const HAND_CONNECTIONS = [
   [0, 1], [1, 2], [2, 3], [3, 4],
   [0, 5], [5, 6], [6, 7], [7, 8],
@@ -15,24 +15,24 @@ export const ISL_DISPLAY_NAMES = {
   THANK_YOU: 'THANK YOU',
   PLEASE: 'PLEASE',
   SORRY: 'SORRY',
-  CLOSED_FIST: 'YES / SORRY / A',
-  THUMB_UP: 'GOOD / HELP / 10',
-  POINT_UP: '1 / YOU / ME / WHERE',
-  VICTORY_V: '2 / V / SEE / WATER',
+  CLOSED_FIST: 'A / YES',
+  THUMB_UP: 'GOOD / 10',
+  POINT_UP: '1 / YOU / G / X',
+  VICTORY_V: '2 / V / R',
   THREE_W: '3 / W',
   FOUR_UP: '4 / B',
   L_SHAPE: 'L / 8',
-  OK_PINCH: 'OK / F / 9 / TEA',
-  PINCH_NO: 'NO / 7 / 20',
-  PINKY_UP: 'I / J / 6',
-  C_SHAPE: 'C / O / 0 / DRINK',
-  I_LOVE_YOU: 'I LOVE YOU / Y / PHONE',
-  TWO_HAND_NAMASTE: 'NAMASTE / GREET',
-  TWO_HAND_SCHOOL: 'SCHOOL / STUDY / BOOK',
+  OK_PINCH: 'OK / F / 9',
+  PINCH_NO: 'NO / 7',
+  PINKY_UP: 'I / 6',
+  C_SHAPE: 'C / O / 0',
+  I_LOVE_YOU: 'Y / I LOVE YOU',
+  TWO_HAND_NAMASTE: 'NAMASTE',
+  TWO_HAND_SCHOOL: 'SCHOOL',
   TWO_HAND_FAMILY: 'FAMILY',
-  TWO_HAND_HELP: 'HELP / LEARN',
-  TWO_HAND_POINT: 'BROTHER / SISTER / FRIEND',
-  TWO_HAND_OPEN: 'WELCOME / NAMASTE',
+  TWO_HAND_HELP: 'HELP',
+  TWO_HAND_POINT: 'FRIEND',
+  TWO_HAND_OPEN: 'WELCOME',
   TWO_HAND_FIST: 'WORK',
   NONE: 'Show Hand in Frame',
   UNKNOWN: 'Adjust Handshape'
@@ -140,9 +140,6 @@ export function extractFeatureVector(allHands) {
   return [...h1, ...h2, palmGap, tipGap];
 }
 
-/* ============================================================================
- * IN-BROWSER CUSTOM ISL MODEL TRAINER (k-NN with LocalStorage + JSON Seed)
- * ============================================================================ */
 let customSamples = [];
 try {
   const saved = localStorage.getItem(CUSTOM_DATASET_KEY);
@@ -155,47 +152,17 @@ function persistCustomSamples() {
   } catch {}
 }
 
-export function getCustomSampleCount(label = null) {
-  if (!label) return customSamples.length;
-  const target = String(label).toUpperCase().trim();
-  return customSamples.filter((s) => s.label === target).length;
-}
-
-export function recordCustomSignSample(label, allHands, classifierKey = null) {
-  const hands = normalizeHandsInput(allHands);
-  if (!hands.length) return false;
-  const vec = extractFeatureVector(hands);
-  customSamples.push({
-    label: String(label).toUpperCase().trim(),
-    key: classifierKey || String(label).toUpperCase().trim(),
-    handCount: hands.length,
-    vec
-  });
-  persistCustomSamples();
-  return true;
-}
-
-export function clearCustomSignSamples() {
-  customSamples = [];
-  try { localStorage.removeItem(CUSTOM_DATASET_KEY); } catch {}
-}
-
-export function exportCustomDatasetJSON() {
-  const blob = new Blob([JSON.stringify(customSamples, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'isl_custom_trained_dataset.json';
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
 export function importDatasetJSON(jsonText) {
   const parsed = JSON.parse(jsonText);
   const items = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.samples) ? parsed.samples : [];
-  const valid = items.filter(
-    (s) => s && typeof s.label === 'string' && Array.isArray(s.vec) && s.vec.length === 128 && typeof s.handCount === 'number'
-  );
+  const valid = items
+    .filter((s) => s && typeof s.label === 'string' && Array.isArray(s.vec) && s.vec.length === 128)
+    .map((s) => ({
+      label: String(s.label).toUpperCase().trim(),
+      key: String(s.key || s.label).toUpperCase().trim(),
+      handCount: typeof s.handCount === 'number' ? s.handCount : 1,
+      vec: s.vec
+    }));
   customSamples = valid;
   persistCustomSamples();
   return customSamples.length;
@@ -215,42 +182,54 @@ export async function seedDatasetFromUrl(url = './assets/isl-dataset.json', { ov
   }
 }
 
-function classifyWithCustomKNN(allHands) {
-  if (customSamples.length < 3) return null;
+function euclideanDist(a, b) {
+  let sumSq = 0;
+  const len = Math.min(a.length, b.length);
+  for (let i = 0; i < len; i++) {
+    const d = a[i] - b[i];
+    sumSq += d * d;
+  }
+  return Math.sqrt(sumSq);
+}
+
+function classifyWithTrainedKNN(allHands) {
+  if (!customSamples.length) return null;
   const hands = normalizeHandsInput(allHands);
   if (!hands.length) return null;
 
   const query = extractFeatureVector(hands);
-  const scored = customSamples
-    .filter((s) => s.handCount === hands.length)
-    .map((s) => {
-      let sumSq = 0;
-      for (let i = 0; i < query.length; i++) {
-        const d = query[i] - s.vec[i];
-        sumSq += d * d;
-      }
-      return { label: s.label, key: s.key, dist: Math.sqrt(sumSq) };
-    })
-    .sort((a, b) => a.dist - b.dist)
-    .slice(0, 5);
+  const sameHandCount = customSamples.filter((s) => s.handCount === hands.length);
+  const pool = sameHandCount.length >= 2 ? sameHandCount : customSamples;
 
-  if (!scored.length || scored[0].dist > 2.45) return null;
+  const scored = pool
+    .map((s) => ({
+      label: s.label,
+      key: s.key,
+      dist: euclideanDist(query, s.vec)
+    }))
+    .sort((a, b) => a.dist - b.dist);
+
+  const k = Math.min(5, scored.length);
+  const topK = scored.slice(0, k);
+  if (!topK.length || topK[0].dist > 3.6) return null;
 
   const votes = {};
-  scored.forEach((item) => {
-    const w = 1 / Math.max(0.15, item.dist);
-    votes[item.label] = (votes[item.label] || 0) + w;
+  const keysByLabel = {};
+  topK.forEach((item) => {
+    const weight = 1 / Math.max(0.12, item.dist * item.dist);
+    votes[item.label] = (votes[item.label] || 0) + weight;
+    if (!keysByLabel[item.label]) keysByLabel[item.label] = item.key;
   });
 
   const bestLabel = Object.entries(votes).sort((a, b) => b[1] - a[1])[0][0];
-  const bestMatch = scored.find((s) => s.label === bestLabel);
-  const confidence = Math.max(0.78, Math.min(0.99, 1 - bestMatch.dist / 3.2));
+  const bestItem = topK.find((s) => s.label === bestLabel) || topK[0];
+  const confidence = Math.max(0.75, Math.min(0.99, 1 - bestItem.dist / 4.4));
 
   return {
-    key: bestMatch.key,
+    key: keysByLabel[bestLabel] || bestItem.key || bestLabel,
     displayLabel: bestLabel,
     confidence: Number(confidence.toFixed(2)),
-    source: 'custom-trained'
+    source: 'trained-dataset'
   };
 }
 
@@ -347,25 +326,30 @@ function classifyTwoHands(lm1, lm2, h1, h2) {
   return { key: `TWO_HAND_${h1.key}_${h2.key}`, confidence: avgConf, spatial };
 }
 
+function matchesTargetGesture(cls, targetSign) {
+  if (!targetSign || !cls || cls.key === 'NONE' || cls.key === 'UNKNOWN') return false;
+  const targetWord = String(targetSign.word || '').toUpperCase().trim();
+  const targetKey = String(targetSign.classifierKey || '').trim();
+  return (
+    cls.displayLabel === targetWord ||
+    (targetKey && cls.key === targetKey) ||
+    (Array.isArray(targetSign.aliases) && targetSign.aliases.includes(cls.key)) ||
+    (targetSign.id === 'w_hello' && (cls.key === 'OPEN_PALM' || cls.key === 'FOUR_UP'))
+  );
+}
+
 export function getCoachingFeedback(cls, targetSign) {
   if (!cls || cls.handCount === 0) return 'Place your hand clearly inside the camera frame.';
   if (!targetSign) return `Detected: ${cls.displayLabel}`;
 
+  if (matchesTargetGesture(cls, targetSign)) {
+    return `Great! Holding "${targetSign.word}" — keep steady!`;
+  }
   const targetKey = targetSign.classifierKey || '';
-  const isTwoHandTarget = targetKey.startsWith('TWO_HAND_');
-  const isMatch =
-    cls.key === targetKey ||
-    (Array.isArray(targetSign.aliases) && targetSign.aliases.includes(cls.key)) ||
-    (targetSign.id === 'w_hello' && (cls.key === 'OPEN_PALM' || cls.key === 'FOUR_UP')) ||
-    cls.displayLabel === String(targetSign.word || '').toUpperCase();
-
-  if (isMatch) return `Great! Holding "${targetSign.word}" — keep steady!`;
-  if (isTwoHandTarget && cls.handCount < 2) return `Use BOTH hands for "${targetSign.word}".`;
-  if (targetKey === 'THANK_YOU') return 'Place flat fingertips near your chin and sweep forward toward the camera.';
-  if (targetKey === 'OPEN_PALM') return 'Spread all 5 fingers open facing the camera and wave gently.';
-  if (targetKey === 'THUMB_UP') return 'Curl all 4 fingers and point your thumb straight up.';
-  if (targetKey === 'CLOSED_FIST') return 'Close all fingers into a firm fist.';
-  return `Detected "${cls.displayLabel}". Adjust handshape for "${targetSign.word}".`;
+  if (targetKey.startsWith('TWO_HAND_') && cls.handCount < 2) {
+    return `Use BOTH hands for "${targetSign.word}".`;
+  }
+  return `Detected "${cls.displayLabel}". Hold "${targetSign.word}" steady in frame.`;
 }
 
 export function classifyLandmarks(landmarksOrHands, mediaPipeGesture = null, targetSign = null) {
@@ -375,9 +359,9 @@ export function classifyLandmarks(landmarksOrHands, mediaPipeGesture = null, tar
     return { key: 'NONE', displayLabel: ISL_DISPLAY_NAMES.NONE, confidence: 0, handCount: 0, hands: [], coachTip: 'Show your hand in frame.' };
   }
 
-  const customHit = classifyWithCustomKNN(hands);
-  if (customHit && customHit.confidence >= 0.78) {
-    const out = { ...customHit, handCount: hands.length, hands: [] };
+  const trainedHit = classifyWithTrainedKNN(hands);
+  if (trainedHit) {
+    const out = { ...trainedHit, handCount: hands.length, hands: [] };
     out.coachTip = getCoachingFeedback(out, targetSign);
     return out;
   }
@@ -394,15 +378,11 @@ export function classifyLandmarks(landmarksOrHands, mediaPipeGesture = null, tar
     result = { ...classifyTwoHands(hands[0], hands[1], handResults[0], handResults[1]), handCount: 2, hands: handResults };
   }
 
-  const matchesTarget =
-    targetSign &&
-    (result.key === targetSign.classifierKey ||
-      (targetSign.id === 'w_hello' && (result.key === 'OPEN_PALM' || result.key === 'FOUR_UP')) ||
-      (Array.isArray(targetSign.aliases) && targetSign.aliases.includes(result.key)));
-
-  result.displayLabel = matchesTarget
-    ? targetSign.word
-    : (ISL_DISPLAY_NAMES[result.key] || result.key.replace(/^TWO_HAND_/, '').replace(/_/g, ' '));
+  if (matchesTargetGesture(result, targetSign)) {
+    result.displayLabel = String(targetSign.word || '').toUpperCase();
+  } else {
+    result.displayLabel = ISL_DISPLAY_NAMES[result.key] || result.key.replace(/^TWO_HAND_/, '').replace(/_/g, ' ');
+  }
 
   result.coachTip = getCoachingFeedback(result, targetSign);
   return result;
