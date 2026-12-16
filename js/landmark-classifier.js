@@ -1,4 +1,4 @@
-// js/landmark-classifier.js — ISL Classifier (Seeded k-NN + Full Curriculum Fallback & Display)
+// js/landmark-classifier.js — ISL Classifier (128-Dim Scale-Invariant k-NN + Motion/Heuristic Fusion + Trainer Pipeline)
 export const HAND_CONNECTIONS = [
   [0, 1], [1, 2], [2, 3], [3, 4],
   [0, 5], [5, 6], [6, 7], [7, 8],
@@ -39,9 +39,9 @@ export const ISL_DISPLAY_NAMES = {
 };
 
 export const TWO_HAND_CONFIG = {
-  namasteMaxPalmGap: 0.48,
-  namasteMaxTipGap: 0.35,
-  schoolMinPalmGap: 0.48,
+  namasteMaxPalmGap: 0.54,
+  namasteMaxTipGap: 0.72,
+  schoolMinPalmGap: 0.54,
   schoolMaxPalmGap: 1.45,
   schoolMaxTipGap: 1.65,
   familyMinPalmGap: 1.45,
@@ -49,11 +49,43 @@ export const TWO_HAND_CONFIG = {
   helpMaxPalmGap: 3.4
 };
 
+const tuning = {
+  knnMaxDist: 3.6,
+  confidenceThreshold: 0.72,
+  smoothingWindow: 4
+};
+
 const wristTrail = [];
+const recentPredictions = [];
+let latchedDynamic = { key: null, ts: 0 };
+
+export function setClassifierTuning(opts = {}) {
+  if (typeof opts.knnMaxDist === 'number' && opts.knnMaxDist >= 1.5 && opts.knnMaxDist <= 6.0) {
+    tuning.knnMaxDist = opts.knnMaxDist;
+  }
+  if (typeof opts.confidenceThreshold === 'number' && opts.confidenceThreshold >= 0.4 && opts.confidenceThreshold <= 0.95) {
+    tuning.confidenceThreshold = opts.confidenceThreshold;
+  }
+}
+
+export function getClassifierTuning() {
+  return { ...tuning };
+}
+
+export function resetClassifierSmoothing() {
+  wristTrail.length = 0;
+  recentPredictions.length = 0;
+  latchedDynamic = { key: null, ts: 0 };
+}
 
 function dist2D(a, b) {
   if (!a || !b) return 0;
   return Math.hypot((a.x || 0) - (b.x || 0), (a.y || 0) - (b.y || 0));
+}
+
+function dist3D(a, b) {
+  if (!a || !b) return 0;
+  return Math.hypot((a.x || 0) - (b.x || 0), (a.y || 0) - (b.y || 0), ((a.z || 0) - (b.z || 0)) * 0.75);
 }
 
 function getPalmCenter(lm) {
@@ -63,17 +95,66 @@ function getPalmCenter(lm) {
   return { x: sum.x / pts.length, y: sum.y / pts.length };
 }
 
+function handSpan(lm) {
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const pt of lm) {
+    if (!pt) continue;
+    if (pt.x < minX) minX = pt.x;
+    if (pt.x > maxX) maxX = pt.x;
+    if (pt.y < minY) minY = pt.y;
+    if (pt.y > maxY) maxY = pt.y;
+  }
+  return Math.max(Math.hypot(maxX - minX, maxY - minY), 0.04);
+}
+
 function normalizeHandsInput(input) {
   if (!input) return [];
   let raw = input;
   if (!Array.isArray(raw) && typeof raw === 'object') {
-    raw = Array.isArray(raw.landmarks) ? raw.landmarks : Array.isArray(raw.multiHandLandmarks) ? raw.multiHandLandmarks : [];
+    raw = Array.isArray(raw.landmarks)
+      ? raw.landmarks
+      : Array.isArray(raw.multiHandLandmarks)
+        ? raw.multiHandLandmarks
+        : [];
   }
   if (!Array.isArray(raw) || !raw.length) return [];
   if (Array.isArray(raw[0])) {
-    return raw.map((h) => (Array.isArray(h) ? h : h?.landmarks)).filter((h) => Array.isArray(h) && h.length >= 21).slice(0, 2);
+    return raw
+      .map((h) => (Array.isArray(h) ? h : h?.landmarks))
+      .filter((h) => Array.isArray(h) && h.length >= 21)
+      .slice(0, 2);
   }
   return raw.length >= 21 && typeof raw[0] === 'object' ? [raw] : [];
+}
+
+// Filters out ghost/duplicate second hands when a second hand is much smaller or nearly co-located
+export function sanitizeDetectedHands(allHands, { preferSingleHand = false } = {}) {
+  const rawHands = normalizeHandsInput(allHands);
+  if (!rawHands.length) return [];
+
+  const scored = rawHands.map((lm, idx) => ({
+    lm,
+    idx,
+    scale: Math.max(dist2D(lm[0], lm[9]), 0.04),
+    span: handSpan(lm),
+    center: getPalmCenter(lm)
+  }));
+
+  scored.sort((a, b) => (b.span + b.scale) - (a.span + a.scale));
+  const primary = scored[0];
+  if (preferSingleHand || scored.length === 1) return [primary.lm];
+
+  const secondary = scored[1];
+  const centerGap = dist2D(primary.center, secondary.center);
+  const wristGap = dist2D(primary.lm[0], secondary.lm[0]);
+  const sizeRatio = (secondary.span + secondary.scale) / Math.max(primary.span + primary.scale, 0.05);
+
+  const dupThresh = Math.min(0.018, primary.scale * 0.35);
+  if (sizeRatio < 0.32 || (centerGap < dupThresh && wristGap < dupThresh)) {
+    return [primary.lm];
+  }
+
+  return [primary.lm, secondary.lm];
 }
 
 function updateWristTrail(lm) {
@@ -109,9 +190,8 @@ function detectCircularMotion() {
   return spanX > 0.03 && spanY > 0.03 && netMove < Math.max(spanX, spanY) * 0.85;
 }
 
-// 128-dim scale-invariant feature vector (63 per hand + 2 inter-hand spatial features)
-export function extractFeatureVector(allHands) {
-  const hands = normalizeHandsInput(allHands);
+export function extractFeatureVector(allHands, options = {}) {
+  const hands = sanitizeDetectedHands(allHands, options);
   const zero = new Array(63).fill(0);
   if (!hands.length) return [...zero, ...zero, 1.0, 1.0];
 
@@ -144,7 +224,10 @@ let customSamples = [];
 try {
   const saved = localStorage.getItem(CUSTOM_DATASET_KEY);
   if (saved) customSamples = JSON.parse(saved);
-} catch {}
+  if (!Array.isArray(customSamples)) customSamples = [];
+} catch {
+  customSamples = [];
+}
 
 function persistCustomSamples() {
   try {
@@ -161,11 +244,15 @@ export function importDatasetJSON(jsonText) {
       label: String(s.label).toUpperCase().trim(),
       key: String(s.key || s.label).toUpperCase().trim(),
       handCount: typeof s.handCount === 'number' ? s.handCount : 1,
-      vec: s.vec
+      vec: s.vec.map((n) => Number(n) || 0)
     }));
   customSamples = valid;
   persistCustomSamples();
   return customSamples.length;
+}
+
+export function exportDatasetJSON() {
+  return JSON.stringify(customSamples, null, 2);
 }
 
 export async function seedDatasetFromUrl(url = './assets/isl-dataset.json', { overwrite = false } = {}) {
@@ -182,6 +269,62 @@ export async function seedDatasetFromUrl(url = './assets/isl-dataset.json', { ov
   }
 }
 
+export function recordSample(allHands, { label, key = null, handCount = null, preferSingleHand = false } = {}) {
+  const hands = sanitizeDetectedHands(allHands, { preferSingleHand });
+  if (!hands.length) return { ok: false, reason: 'No hand detected in frame.' };
+  const cleanLabel = String(label || '').toUpperCase().trim();
+  if (!cleanLabel) return { ok: false, reason: 'Missing sign label.' };
+
+  const actualHands = typeof handCount === 'number' ? handCount : hands.length;
+  const vec = extractFeatureVector(hands, { preferSingleHand: actualHands === 1 });
+  if (!Array.isArray(vec) || vec.length !== 128) {
+    return { ok: false, reason: 'Invalid landmark vector.' };
+  }
+
+  customSamples.push({
+    label: cleanLabel,
+    key: String(key || cleanLabel).toUpperCase().trim(),
+    handCount: hands.length,
+    vec: vec.map((v) => Number(v.toFixed(5)))
+  });
+  persistCustomSamples();
+  return { ok: true, handCount: hands.length, total: customSamples.length };
+}
+
+export function getDatasetStats() {
+  const byLabel = {};
+  for (const s of customSamples) {
+    const lbl = String(s.label || 'UNKNOWN').toUpperCase().trim();
+    if (!byLabel[lbl]) byLabel[lbl] = { label: lbl, key: s.key || lbl, count: 0, h1: 0, h2: 0 };
+    byLabel[lbl].count += 1;
+    if (s.handCount === 2) byLabel[lbl].h2 += 1;
+    else byLabel[lbl].h1 += 1;
+  }
+  return {
+    total: customSamples.length,
+    byLabel,
+    labels: Object.values(byLabel).sort((a, b) => b.count - a.count)
+  };
+}
+
+export function clearSamplesForLabel(labelOrKey) {
+  const target = String(labelOrKey || '').toUpperCase().trim();
+  if (!target) return 0;
+  const before = customSamples.length;
+  customSamples = customSamples.filter(
+    (s) => String(s.label || '').toUpperCase().trim() !== target && String(s.key || '').toUpperCase().trim() !== target
+  );
+  persistCustomSamples();
+  return before - customSamples.length;
+}
+
+export function clearAllCustomSamples() {
+  const count = customSamples.length;
+  customSamples = [];
+  persistCustomSamples();
+  return count;
+}
+
 function euclideanDist(a, b) {
   let sumSq = 0;
   const len = Math.min(a.length, b.length);
@@ -192,10 +335,8 @@ function euclideanDist(a, b) {
   return Math.sqrt(sumSq);
 }
 
-function classifyWithTrainedKNN(allHands) {
-  if (!customSamples.length) return null;
-  const hands = normalizeHandsInput(allHands);
-  if (!hands.length) return null;
+function classifyWithTrainedKNN(hands) {
+  if (!customSamples.length || !hands.length) return null;
 
   const query = extractFeatureVector(hands);
   const sameHandCount = customSamples.filter((s) => s.handCount === hands.length);
@@ -205,13 +346,20 @@ function classifyWithTrainedKNN(allHands) {
     .map((s) => ({
       label: s.label,
       key: s.key,
+      handCount: s.handCount,
       dist: euclideanDist(query, s.vec)
     }))
     .sort((a, b) => a.dist - b.dist);
 
   const k = Math.min(5, scored.length);
   const topK = scored.slice(0, k);
-  if (!topK.length || topK[0].dist > 3.6) return null;
+  if (!topK.length || topK[0].dist > tuning.knnMaxDist) {
+    return {
+      matched: false,
+      nearestDist: topK[0]?.dist ?? Infinity,
+      topCandidates: topK.slice(0, 3)
+    };
+  }
 
   const votes = {};
   const keysByLabel = {};
@@ -221,36 +369,69 @@ function classifyWithTrainedKNN(allHands) {
     if (!keysByLabel[item.label]) keysByLabel[item.label] = item.key;
   });
 
-  const bestLabel = Object.entries(votes).sort((a, b) => b[1] - a[1])[0][0];
+  const sortedVotes = Object.entries(votes).sort((a, b) => b[1] - a[1]);
+  const totalWeight = sortedVotes.reduce((sum, [, w]) => sum + w, 0) || 1;
+  const bestLabel = sortedVotes[0][0];
   const bestItem = topK.find((s) => s.label === bestLabel) || topK[0];
-  const confidence = Math.max(0.75, Math.min(0.99, 1 - bestItem.dist / 4.4));
+  const voteRatio = sortedVotes[0][1] / totalWeight;
+  const distScore = Math.max(0.55, Math.min(0.99, 1 - bestItem.dist / (tuning.knnMaxDist + 0.9)));
+  const confidence = Math.max(0.72, Math.min(0.99, distScore * 0.72 + voteRatio * 0.28));
 
   return {
+    matched: true,
     key: keysByLabel[bestLabel] || bestItem.key || bestLabel,
     displayLabel: bestLabel,
     confidence: Number(confidence.toFixed(2)),
+    nearestDist: Number(bestItem.dist.toFixed(3)),
+    topCandidates: sortedVotes.slice(0, 3).map(([lbl, w]) => ({
+      label: lbl,
+      share: Math.round((w / totalWeight) * 100)
+    })),
     source: 'trained-dataset'
   };
 }
 
+function segmentCosine(a, b, c) {
+  if (!a || !b || !c) return 0;
+  const v1x = (b.x || 0) - (a.x || 0);
+  const v1y = (b.y || 0) - (a.y || 0);
+  const v1z = ((b.z || 0) - (a.z || 0)) * 0.65;
+  const v2x = (c.x || 0) - (b.x || 0);
+  const v2y = (c.y || 0) - (b.y || 0);
+  const v2z = ((c.z || 0) - (b.z || 0)) * 0.65;
+  const mag1 = Math.hypot(v1x, v1y, v1z);
+  const mag2 = Math.hypot(v2x, v2y, v2z);
+  if (mag1 < 1e-5 || mag2 < 1e-5) return 0;
+  return (v1x * v2x + v1y * v2y + v1z * v2z) / (mag1 * mag2);
+}
+
 function getFingerStates(lm) {
   const wrist = lm[0];
-  const palmSize = Math.max(dist2D(wrist, lm[9]), 0.05);
+  const palmSize = Math.max(dist3D(wrist, lm[9]), 0.05);
 
   const isExtended = (tipIdx, pipIdx, mcpIdx) => {
-    const tipDist = dist2D(wrist, lm[tipIdx]);
-    const pipDist = dist2D(wrist, lm[pipIdx]);
-    const mcpDist = dist2D(wrist, lm[mcpIdx]);
-    return tipDist > pipDist * 1.04 && tipDist > mcpDist * 1.1 && lm[tipIdx].y < lm[pipIdx].y + 0.025;
+    const tipDist = dist3D(wrist, lm[tipIdx]);
+    const pipDist = dist3D(wrist, lm[pipIdx]);
+    const mcpDist = dist3D(wrist, lm[mcpIdx]);
+    const straightCos = segmentCosine(lm[mcpIdx], lm[pipIdx], lm[tipIdx]);
+    const uprightCheck = lm[tipIdx].y < lm[pipIdx].y + 0.04;
+    return (
+      tipDist > pipDist * 1.02 &&
+      tipDist > mcpDist * 1.06 &&
+      (straightCos > 0.3 || uprightCheck)
+    );
   };
 
   const indexUp = isExtended(8, 6, 5);
   const middleUp = isExtended(12, 10, 9);
   const ringUp = isExtended(16, 14, 13);
   const pinkyUp = isExtended(20, 18, 17);
-  const thumbOut = dist2D(lm[4], lm[17]) / palmSize > 0.62 || dist2D(lm[4], lm[5]) / palmSize > 0.35;
-  const thumbUp = dist2D(wrist, lm[4]) > dist2D(wrist, lm[2]) * 1.12 && lm[4].y < lm[3].y - 0.015 && lm[4].y < lm[5].y;
-  const pinchThumbIndex = dist2D(lm[4], lm[8]) / palmSize < 0.3;
+  const thumbOut = dist3D(lm[4], lm[17]) / palmSize > 0.6 || dist3D(lm[4], lm[5]) / palmSize > 0.38;
+  const thumbUp =
+    dist3D(wrist, lm[4]) > dist3D(wrist, lm[2]) * 1.1 &&
+    lm[4].y < lm[3].y - 0.015 &&
+    lm[4].y < lm[5].y;
+  const pinchThumbIndex = dist3D(lm[4], lm[8]) / palmSize < 0.32;
 
   return { indexUp, middleUp, ringUp, pinkyUp, thumbOut, thumbUp, pinchThumbIndex, palmSize };
 }
@@ -260,6 +441,7 @@ function classifySingleHand(landmarks, mediaPipeGesture = null) {
 
   updateWristTrail(landmarks);
   const f = getFingerStates(landmarks);
+  const nowTs = Date.now();
 
   if (f.pinchThumbIndex && f.middleUp && f.ringUp && f.pinkyUp) return { key: 'OK_PINCH', confidence: 0.93 };
   if (f.pinchThumbIndex && !f.ringUp && !f.pinkyUp) return { key: 'PINCH_NO', confidence: 0.89 };
@@ -270,9 +452,21 @@ function classifySingleHand(landmarks, mediaPipeGesture = null) {
   if (f.indexUp && f.middleUp && f.ringUp && !f.pinkyUp) return { key: 'THREE_W', confidence: 0.88 };
 
   if (f.indexUp && f.middleUp && f.ringUp && f.pinkyUp) {
-    if (detectWaveMotion()) return { key: 'OPEN_PALM', confidence: 0.96, isWaving: true };
-    if (detectCircularMotion()) return { key: 'PLEASE', confidence: 0.91 };
-    if (detectForwardSweep()) return { key: 'THANK_YOU', confidence: 0.93 };
+    if (detectWaveMotion()) {
+      latchedDynamic = { key: 'OPEN_PALM', ts: nowTs };
+      return { key: 'OPEN_PALM', confidence: 0.96, isDynamic: true };
+    }
+    if (detectCircularMotion()) {
+      latchedDynamic = { key: 'PLEASE', ts: nowTs };
+      return { key: 'PLEASE', confidence: 0.91, isDynamic: true };
+    }
+    if (detectForwardSweep()) {
+      latchedDynamic = { key: 'THANK_YOU', ts: nowTs };
+      return { key: 'THANK_YOU', confidence: 0.93, isDynamic: true };
+    }
+    if (nowTs - latchedDynamic.ts < 1700 && (latchedDynamic.key === 'THANK_YOU' || latchedDynamic.key === 'PLEASE')) {
+      return { key: latchedDynamic.key, confidence: 0.92, isDynamic: true };
+    }
     if (f.thumbOut) return { key: 'OPEN_PALM', confidence: 0.92 };
     return { key: 'FOUR_UP', confidence: 0.89 };
   }
@@ -281,7 +475,13 @@ function classifySingleHand(landmarks, mediaPipeGesture = null) {
   if (!f.indexUp && !f.middleUp && !f.ringUp && !f.pinkyUp && f.thumbUp) return { key: 'THUMB_UP', confidence: 0.89 };
 
   if (!f.indexUp && !f.middleUp && !f.ringUp && !f.pinkyUp && !f.thumbUp) {
-    if (detectCircularMotion()) return { key: 'SORRY', confidence: 0.9 };
+    if (detectCircularMotion()) {
+      latchedDynamic = { key: 'SORRY', ts: nowTs };
+      return { key: 'SORRY', confidence: 0.9, isDynamic: true };
+    }
+    if (nowTs - latchedDynamic.ts < 1700 && latchedDynamic.key === 'SORRY') {
+      return { key: 'SORRY', confidence: 0.9, isDynamic: true };
+    }
     return { key: 'CLOSED_FIST', confidence: 0.87 };
   }
 
@@ -289,8 +489,17 @@ function classifySingleHand(landmarks, mediaPipeGesture = null) {
   if (avgTipDist > 0.45 && avgTipDist < 1.15) return { key: 'C_SHAPE', confidence: 0.83 };
 
   if (mediaPipeGesture && mediaPipeGesture.score >= 0.72) {
-    const map = { Open_Palm: 'OPEN_PALM', Closed_Fist: 'CLOSED_FIST', Thumb_Up: 'THUMB_UP', Pointing_Up: 'POINT_UP', Victory: 'VICTORY_V', ILoveYou: 'I_LOVE_YOU' };
-    if (map[mediaPipeGesture.categoryName]) return { key: map[mediaPipeGesture.categoryName], confidence: mediaPipeGesture.score };
+    const map = {
+      Open_Palm: 'OPEN_PALM',
+      Closed_Fist: 'CLOSED_FIST',
+      Thumb_Up: 'THUMB_UP',
+      Pointing_Up: 'POINT_UP',
+      Victory: 'VICTORY_V',
+      ILoveYou: 'I_LOVE_YOU'
+    };
+    if (map[mediaPipeGesture.categoryName]) {
+      return { key: map[mediaPipeGesture.categoryName], confidence: mediaPipeGesture.score };
+    }
   }
   return { key: 'UNKNOWN', confidence: 0.4 };
 }
@@ -315,24 +524,41 @@ function classifyTwoHands(lm1, lm2, h1, h2) {
   if (isFlatOrOpenHand(h1) && isFlatOrOpenHand(h2) && normalizedPalmGap >= C.schoolMinPalmGap && normalizedPalmGap < C.schoolMaxPalmGap) {
     return { key: 'TWO_HAND_SCHOOL', confidence: Math.max(avgConf, 0.9), spatial };
   }
-  if (['C_SHAPE', 'L_SHAPE', 'CLOSED_FIST', 'OPEN_PALM', 'FOUR_UP'].includes(h1.key) && ['C_SHAPE', 'L_SHAPE', 'CLOSED_FIST', 'OPEN_PALM', 'FOUR_UP'].includes(h2.key) && normalizedPalmGap >= C.familyMinPalmGap && normalizedPalmGap <= C.familyMaxPalmGap) {
+  if (
+    ['C_SHAPE', 'L_SHAPE', 'CLOSED_FIST', 'OPEN_PALM', 'FOUR_UP'].includes(h1.key) &&
+    ['C_SHAPE', 'L_SHAPE', 'CLOSED_FIST', 'OPEN_PALM', 'FOUR_UP'].includes(h2.key) &&
+    normalizedPalmGap >= C.familyMinPalmGap &&
+    normalizedPalmGap <= C.familyMaxPalmGap
+  ) {
     return { key: 'TWO_HAND_FAMILY', confidence: Math.max(avgConf, 0.89), spatial };
   }
-  if (keys.has('THUMB_UP') && (keys.has('OPEN_PALM') || keys.has('FOUR_UP'))) return { key: 'TWO_HAND_HELP', confidence: Math.max(avgConf, 0.91), spatial };
-  if (h1.key === 'POINT_UP' && h2.key === 'POINT_UP') return { key: 'TWO_HAND_POINT', confidence: Math.max(avgConf, 0.9), spatial };
-  if (isFlatOrOpenHand(h1) && isFlatOrOpenHand(h2)) return { key: 'TWO_HAND_OPEN', confidence: Math.max(avgConf, 0.9), spatial };
-  if (h1.key === 'CLOSED_FIST' && h2.key === 'CLOSED_FIST') return { key: 'TWO_HAND_FIST', confidence: Math.max(avgConf, 0.88), spatial };
+  if (keys.has('THUMB_UP') && (keys.has('OPEN_PALM') || keys.has('FOUR_UP'))) {
+    return { key: 'TWO_HAND_HELP', confidence: Math.max(avgConf, 0.91), spatial };
+  }
+  if (h1.key === 'POINT_UP' && h2.key === 'POINT_UP') {
+    return { key: 'TWO_HAND_POINT', confidence: Math.max(avgConf, 0.9), spatial };
+  }
+  if (isFlatOrOpenHand(h1) && isFlatOrOpenHand(h2)) {
+    return { key: 'TWO_HAND_OPEN', confidence: Math.max(avgConf, 0.9), spatial };
+  }
+  if (h1.key === 'CLOSED_FIST' && h2.key === 'CLOSED_FIST') {
+    return { key: 'TWO_HAND_FIST', confidence: Math.max(avgConf, 0.88), spatial };
+  }
 
   return { key: `TWO_HAND_${h1.key}_${h2.key}`, confidence: avgConf, spatial };
 }
 
-function matchesTargetGesture(cls, targetSign) {
+export function matchesTargetGesture(cls, targetSign) {
   if (!targetSign || !cls || cls.key === 'NONE' || cls.key === 'UNKNOWN') return false;
   const targetWord = String(targetSign.word || '').toUpperCase().trim();
+  const targetId = String(targetSign.id || '').toUpperCase().trim();
   const targetKey = String(targetSign.classifierKey || '').trim();
+  const clsLabel = String(cls.displayLabel || '').toUpperCase().trim();
+
   return (
-    cls.displayLabel === targetWord ||
-    (targetKey && cls.key === targetKey) ||
+    clsLabel === targetWord ||
+    (targetId && clsLabel === targetId) ||
+    (targetKey && (cls.key === targetKey || clsLabel === targetKey)) ||
     (Array.isArray(targetSign.aliases) && targetSign.aliases.includes(cls.key)) ||
     (targetSign.id === 'w_hello' && (cls.key === 'OPEN_PALM' || cls.key === 'FOUR_UP'))
   );
@@ -349,60 +575,178 @@ export function getCoachingFeedback(cls, targetSign) {
   if (targetKey.startsWith('TWO_HAND_') && cls.handCount < 2) {
     return `Use BOTH hands for "${targetSign.word}".`;
   }
+  if (cls.key === 'UNKNOWN') {
+    return `Adjust your fingers slightly to match "${targetSign.word}".`;
+  }
   return `Detected "${cls.displayLabel}". Hold "${targetSign.word}" steady in frame.`;
 }
 
+function applyTemporalSmoothing(result) {
+  recentPredictions.push({
+    key: result.key,
+    displayLabel: result.displayLabel,
+    confidence: result.confidence,
+    source: result.source
+  });
+  if (recentPredictions.length > tuning.smoothingWindow) recentPredictions.shift();
+  if (recentPredictions.length < 2) return result;
+
+  const counts = {};
+  for (const item of recentPredictions) {
+    counts[item.key] = (counts[item.key] || 0) + 1;
+  }
+  const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+  if (!top || top[0] === result.key) return result;
+
+  // Only override instantaneous frame if majority of recent frames agree strongly
+  if (top[1] >= Math.ceil(recentPredictions.length * 0.65)) {
+    const match = [...recentPredictions].reverse().find((p) => p.key === top[0]);
+    if (match) {
+      return {
+        ...result,
+        key: match.key,
+        displayLabel: match.displayLabel,
+        confidence: Math.max(result.confidence, match.confidence)
+      };
+    }
+  }
+  return result;
+}
+
 export function classifyLandmarks(landmarksOrHands, mediaPipeGesture = null, targetSign = null) {
-  const hands = normalizeHandsInput(landmarksOrHands);
+  // Always sanitize without dropping genuine second hands so dual-hand tracking works on every sign
+  const hands = sanitizeDetectedHands(landmarksOrHands, { preferSingleHand: false });
   if (!hands.length) {
-    wristTrail.length = 0;
-    return { key: 'NONE', displayLabel: ISL_DISPLAY_NAMES.NONE, confidence: 0, handCount: 0, hands: [], coachTip: 'Show your hand in frame.' };
+    resetClassifierSmoothing();
+    return {
+      key: 'NONE',
+      displayLabel: ISL_DISPLAY_NAMES.NONE,
+      confidence: 0,
+      handCount: 0,
+      hands: [],
+      nearestDist: null,
+      topCandidates: [],
+      source: 'none',
+      coachTip: 'Show your hand in frame.'
+    };
   }
 
-  const trainedHit = classifyWithTrainedKNN(hands);
-  if (trainedHit) {
-    const out = { ...trainedHit, handCount: hands.length, hands: [] };
-    out.coachTip = getCoachingFeedback(out, targetSign);
-    return out;
-  }
-
+  // Run heuristic + motion classifier on all visible hands
   const handResults = hands.map((lm, idx) => ({
     index: idx,
     ...classifySingleHand(lm, idx === 0 ? mediaPipeGesture : null)
   }));
 
-  let result;
-  if (handResults.length === 1) {
-    result = { ...handResults[0], handCount: 1, hands: handResults };
-  } else {
-    result = { ...classifyTwoHands(hands[0], hands[1], handResults[0], handResults[1]), handCount: 2, hands: handResults };
+  const twoHandHeuristic =
+    handResults.length >= 2
+      ? { ...classifyTwoHands(hands[0], hands[1], handResults[0], handResults[1]), handCount: 2, hands: handResults, source: 'heuristic-2h' }
+      : null;
+
+  const targetIsTwoHand = Boolean(
+    targetSign && String(targetSign.classifierKey || '').startsWith('TWO_HAND_')
+  );
+
+  // For single-hand targets when 2 hands are visible, also check if either individual hand matches target
+  let heuristicResult =
+    handResults.length === 1
+      ? { ...handResults[0], handCount: 1, hands: handResults, source: 'heuristic' }
+      : twoHandHeuristic;
+
+  if (!targetIsTwoHand && handResults.length >= 2 && targetSign) {
+    const singleMatch = handResults.find((hr) => matchesTargetGesture(hr, targetSign));
+    if (singleMatch) {
+      heuristicResult = { ...singleMatch, handCount: 2, hands: handResults, source: 'heuristic-dual' };
+    }
   }
 
-  if (matchesTargetGesture(result, targetSign)) {
-    result.displayLabel = String(targetSign.word || '').toUpperCase();
-  } else {
-    result.displayLabel = ISL_DISPLAY_NAMES[result.key] || result.key.replace(/^TWO_HAND_/, '').replace(/_/g, ' ');
+  // Run 128-dim k-NN classifier (prefer matching handCount, fallback to single-hand k-NN if user is on a 1H sign with 2 hands visible)
+  let knn = classifyWithTrainedKNN(hands);
+  if (!targetIsTwoHand && hands.length >= 2 && targetSign && (!knn || !knn.matched || !matchesTargetGesture(knn, targetSign))) {
+    const knn1 = classifyWithTrainedKNN([hands[0]]);
+    if (knn1 && knn1.matched && matchesTargetGesture(knn1, targetSign)) {
+      knn = knn1;
+    }
   }
 
-  result.coachTip = getCoachingFeedback(result, targetSign);
-  return result;
+  const targetWord = String(targetSign?.word || '').toUpperCase().trim();
+  const targetId = String(targetSign?.id || '').toUpperCase().trim();
+
+  let chosen = heuristicResult;
+
+  if (knn && knn.matched) {
+    const knnMatchesTargetExact =
+      targetSign &&
+      (knn.displayLabel === targetWord || knn.key === targetId || knn.key === targetWord);
+
+    const isDynamicMotionHit =
+      heuristicResult.isDynamic &&
+      ['THANK_YOU', 'PLEASE', 'SORRY'].includes(heuristicResult.key) &&
+      !knnMatchesTargetExact;
+
+    const isDistinctTwoHandHeuristic =
+      hands.length === 2 &&
+      ['TWO_HAND_NAMASTE', 'TWO_HAND_SCHOOL', 'TWO_HAND_HELP', 'TWO_HAND_POINT', 'TWO_HAND_OPEN', 'TWO_HAND_FIST'].includes(heuristicResult.key) &&
+      !knnMatchesTargetExact &&
+      knn.key !== heuristicResult.key &&
+      knn.nearestDist > 1.45;
+
+    const singleHandTargetMatchWins =
+      !targetIsTwoHand &&
+      targetSign &&
+      matchesTargetGesture(heuristicResult, targetSign) &&
+      !matchesTargetGesture(knn, targetSign);
+
+    if (knnMatchesTargetExact || (!isDynamicMotionHit && !isDistinctTwoHandHeuristic && !singleHandTargetMatchWins)) {
+      chosen = {
+        ...knn,
+        handCount: hands.length,
+        hands: handResults,
+        heuristicKey: heuristicResult.key
+      };
+    }
+  } else if (knn) {
+    chosen.nearestDist = knn.nearestDist;
+    chosen.topCandidates = knn.topCandidates || [];
+  }
+
+  // Format human-friendly display label
+  if (matchesTargetGesture(chosen, targetSign)) {
+    chosen.displayLabel = targetWord || ISL_DISPLAY_NAMES[chosen.key] || chosen.displayLabel;
+  } else {
+    chosen.displayLabel =
+      ISL_DISPLAY_NAMES[chosen.key] ||
+      ISL_DISPLAY_NAMES[chosen.displayLabel] ||
+      String(chosen.displayLabel || chosen.key || 'SIGN').replace(/^TWO_HAND_/, '').replace(/_/g, ' ');
+  }
+
+  chosen = applyTemporalSmoothing(chosen);
+  chosen.coachTip = getCoachingFeedback(chosen, targetSign);
+  return chosen;
 }
 
-export function drawHandSkeleton(ctx, landmarksOrHands, width, height) {
+export function drawHandSkeleton(ctx, landmarksOrHands, width, height, options = {}) {
   if (!ctx) return;
   ctx.clearRect(0, 0, width, height);
-  const hands = normalizeHandsInput(landmarksOrHands);
+  const hands = sanitizeDetectedHands(landmarksOrHands, options);
   if (!hands.length) return;
 
-  const palette = [
-    { stroke: '#F472B6', glow: '#A12568', dot: '#FFFFFF' },
-    { stroke: '#C084FC', glow: '#3B185F', dot: '#FAF7FC' }
-  ];
+  const isMatched = Boolean(options.matched);
+  const scaleFactor = Math.max(0.85, Math.min(1.5, width / 640));
+
+  const palette = isMatched
+    ? [
+        { stroke: '#34D399', glow: '#059669', dot: '#FFFFFF' },
+        { stroke: '#A7F3D0', glow: '#10B981', dot: '#FFFFFF' }
+      ]
+    : [
+        { stroke: '#F472B6', glow: '#A12568', dot: '#FFFFFF' },
+        { stroke: '#C084FC', glow: '#3B185F', dot: '#FAF7FC' }
+      ];
 
   hands.forEach((landmarks, hIdx) => {
     const style = palette[hIdx % palette.length];
     ctx.save();
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 3 * scaleFactor;
     ctx.strokeStyle = style.stroke;
     ctx.shadowColor = style.glow;
     ctx.shadowBlur = 10;
@@ -421,7 +765,7 @@ export function drawHandSkeleton(ctx, landmarksOrHands, width, height) {
     landmarks.forEach((pt, idx) => {
       if (!pt) return;
       ctx.beginPath();
-      ctx.arc(pt.x * width, pt.y * height, idx === 0 ? 6 : 4.2, 0, 2 * Math.PI);
+      ctx.arc(pt.x * width, pt.y * height, (idx === 0 ? 6.2 : 4.2) * scaleFactor, 0, 2 * Math.PI);
       ctx.fillStyle = idx % 4 === 0 ? style.dot : style.stroke;
       ctx.fill();
     });

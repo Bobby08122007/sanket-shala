@@ -123,7 +123,7 @@ if (typeof window !== 'undefined') {
 export function safeSpeakMentor(
   text,
   gender = 'female',
-  { onStart, onEnd } = {}
+  { rate = 1.0, onStart, onEnd } = {}
 ) {
   const cleanText = stripDemonstratingPrefix(text);
   if (!cleanText || typeof window === 'undefined' || !('speechSynthesis' in window)) {
@@ -152,7 +152,7 @@ export function safeSpeakMentor(
       }
 
       utter.pitch = 1.0;
-      utter.rate = 1.0;
+      utter.rate = Math.max(0.6, Math.min(1.5, Number(rate) || 1.0));
       utter.volume = 1.0;
 
       let finished = false;

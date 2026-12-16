@@ -1,55 +1,154 @@
-/* css/main.css — Option 4: Royal Plum & Warm Sandstone (Animations, Transforms & Mobile Camera Preserved) */
+/* css/main.css — Sanket Shala Premium Royal Plum & Mulberry Design System */
 :root {
   --primary-dark: #3B185F;
   --accent-main: #A12568;
+  --accent-gold: #D97706;
   --bg-canvas: #FAF7FC;
-  --surface-card: #FFFFFF;
-  --surface-sub: #F3EDF8;
+  --surface-card: rgba(255, 255, 255, 0.88);
+  --surface-sub: rgba(243, 237, 248, 0.84);
   --text-main: #1F122B;
   --text-muted: #645375;
-  --border-color: rgba(59, 24, 95, 0.18);
+  --border-color: rgba(59, 24, 95, 0.16);
+  --spring-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html.dark-theme {
+  --primary-dark: #E9D5FF;
+  --accent-main: #F472B6;
+  --bg-canvas: #12081E;
+  --surface-card: rgba(31, 16, 48, 0.84);
+  --surface-sub: rgba(45, 24, 68, 0.78);
+  --text-main: #F5ECFF;
+  --text-muted: #C4B0DC;
+  --border-color: rgba(216, 180, 254, 0.2);
 }
 
 html, body {
   background-color: var(--bg-canvas) !important;
+  background-image:
+    radial-gradient(at 8% 4%, rgba(161, 37, 104, 0.08) 0px, transparent 48%),
+    radial-gradient(at 92% 12%, rgba(59, 24, 95, 0.09) 0px, transparent 52%),
+    radial-gradient(at 50% 95%, rgba(168, 85, 247, 0.06) 0px, transparent 55%) !important;
+  background-attachment: fixed;
   color: var(--text-main) !important;
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   overflow-x: hidden;
+  transition: background-color 0.35s ease, color 0.3s ease;
+}
+
+html.dark-theme body {
+  background-image:
+    radial-gradient(at 10% 8%, rgba(161, 37, 104, 0.22) 0px, transparent 50%),
+    radial-gradient(at 90% 15%, rgba(91, 33, 182, 0.25) 0px, transparent 55%),
+    radial-gradient(at 50% 92%, rgba(59, 24, 95, 0.35) 0px, transparent 60%) !important;
 }
 
 /* Sticky Top Navigation Header */
 #sanketHeader {
-  background: linear-gradient(90deg, #2A0E47 0%, #3B185F 65%, #A12568 100%) !important;
+  background: linear-gradient(105deg, #22093B 0%, #3B185F 52%, #A12568 100%) !important;
+  background-size: 200% 200%;
+  animation: headerGradientShift 14s ease infinite;
   color: #FFFFFF !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.2) !important;
-  box-shadow: 0 8px 24px rgba(59, 24, 95, 0.14);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.22) !important;
+  box-shadow: 0 10px 30px rgba(42, 14, 71, 0.22);
+  backdrop-filter: blur(14px);
+}
+
+@keyframes headerGradientShift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
 }
 
 #sanketHeader a,
 #sanketHeader span,
-#sanketHeader button {
+#sanketHeader button,
+#sanketHeader p {
   color: #FFFFFF !important;
 }
 
-/* Elevated White Cards & Soft Pearl Subcards */
+#sanketHeader a[style*="color:#3B185F"],
+#sanketHeader a.bg-white,
+html.dark-theme #sanketHeader a.bg-white,
+html.dark-theme #sanketHeader button.bg-white {
+  background-color: #FFFFFF !important;
+  color: #3B185F !important;
+}
+
+/* Premium Glassmorphic Cards & Subcards */
 .glass-card {
   background-color: var(--surface-card) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   color: var(--text-main) !important;
   border: 1px solid var(--border-color) !important;
-  box-shadow: 0 12px 30px rgba(59, 24, 95, 0.08);
+  box-shadow: 0 14px 36px rgba(59, 24, 95, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  transition: transform 0.32s var(--spring-ease), box-shadow 0.32s var(--spring-ease), border-color 0.25s ease;
+}
+
+html.dark-theme .glass-card {
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .glass-subcard {
+  position: relative;
+  overflow: hidden;
   background-color: var(--surface-sub) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   color: var(--text-main) !important;
   border: 1px solid var(--border-color) !important;
-  box-shadow: 0 4px 12px rgba(59, 24, 95, 0.04);
+  box-shadow: 0 4px 14px rgba(59, 24, 95, 0.05);
+  transition: transform 0.28s var(--spring-ease), box-shadow 0.28s var(--spring-ease), border-color 0.25s ease, background-color 0.25s ease;
+}
+
+/* Interactive Spotlight Sheen on Cards & Sign Tiles */
+.glass-subcard::before,
+.seq-card::before,
+.alpha-item::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), rgba(161, 37, 104, 0.14), transparent 65%);
+  opacity: 0;
+  transition: opacity 0.28s ease;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.glass-subcard:hover::before,
+.seq-card:hover::before,
+.alpha-item:hover::before {
+  opacity: 1;
+}
+
+a.glass-subcard:hover,
+button.glass-subcard:hover,
+.seq-card:hover,
+.alpha-item:hover {
+  transform: translateY(-3px);
+  border-color: rgba(161, 37, 104, 0.48) !important;
+  box-shadow: 0 12px 26px rgba(161, 37, 104, 0.14), 0 4px 10px rgba(59, 24, 95, 0.08);
+}
+
+a.glass-subcard img,
+button.glass-subcard img,
+.seq-card img,
+.alpha-item img {
+  transition: transform 0.34s var(--spring-ease);
+}
+
+a.glass-subcard:hover img,
+button.glass-subcard:hover img,
+.seq-card:hover img,
+.alpha-item:hover img {
+  transform: scale(1.07);
 }
 
 /* High-Contrast Typography inside Cards */
 .glass-card h1,
 .glass-card h2,
 .glass-card h3,
+.glass-card h4,
 .glass-card strong,
 .glass-subcard h2,
 .glass-subcard h3,
@@ -58,21 +157,97 @@ html, body {
 }
 
 .glass-card p,
-.glass-card span,
+.glass-card span:where(:not(.text-white):not([style*="#FFFFFF"]):not([class*="bg-"])),
 .glass-card label,
 .glass-subcard p,
-.glass-subcard span {
+.glass-subcard span:where(:not(.text-white)) {
   color: var(--text-main) !important;
 }
 
-/* Primary Royal Plum -> Mulberry Rose Gradient Buttons */
+.glass-card .bg-\[\#3B185F\],
+.glass-card .bg-\[\#3B185F\] span,
+.glass-card .bg-\[\#A12568\],
+.glass-card .bg-\[\#A12568\] span,
+.glass-card .text-white,
+.glass-card .text-white span,
+#mentorZoomBtn[class*="bg-[#3B185F]"] span {
+  color: #FFFFFF !important;
+}
+
+html.dark-theme [class*="bg-[#EDE4F5]"]:not([class*="from-"]):not(.bg-\[\#3B185F\]),
+html.dark-theme [class*="bg-[#F3EDF8]"]:not([class*="from-"]):not(.bg-\[\#3B185F\]) {
+  background-color: rgba(58, 30, 90, 0.85) !important;
+  color: #F3E8FF !important;
+  border-color: rgba(216, 180, 254, 0.25) !important;
+}
+
+html.dark-theme .bg-white:not(input):not(select):not(textarea):not(#sanketHeader *) {
+  background-color: rgba(42, 22, 66, 0.92) !important;
+  color: var(--text-main) !important;
+}
+
+html.dark-theme [class*="text-[#3B185F]"]:not(#sanketHeader *):not(a.bg-white):not(button.bg-white),
+html.dark-theme [class*="text-[#1F122B]"]:not(#sanketHeader *) {
+  color: #F3E8FF !important;
+}
+
+html.dark-theme [class*="text-[#645375]"]:not(#sanketHeader *),
+html.dark-theme [class*="text-[#4A3B5C]"]:not(#sanketHeader *) {
+  color: #C4B0DC !important;
+}
+
+html.dark-theme #sanketHeader a.bg-white span,
+html.dark-theme #sanketHeader button.bg-white span {
+  color: #3B185F !important;
+}
+
+/* Primary Royal Plum -> Mulberry Rose Gradient Buttons + Diagonal Shimmer */
 button[class*="from-"],
 a[class*="from-"],
 #submitAuthBtn {
-  background-image: linear-gradient(135deg, #3B185F 0%, #A12568 100%) !important;
+  position: relative;
+  overflow: hidden;
+  background-image: linear-gradient(135deg, #3B185F 0%, #7A1E64 50%, #A12568 100%) !important;
+  background-size: 180% 180%;
   color: #FFFFFF !important;
   border: none !important;
-  box-shadow: 0 6px 18px rgba(59, 24, 95, 0.22);
+  box-shadow: 0 8px 22px rgba(161, 37, 104, 0.24), 0 2px 6px rgba(59, 24, 95, 0.18);
+  transition: transform 0.24s var(--spring-ease), box-shadow 0.24s var(--spring-ease), background-position 0.4s ease !important;
+}
+
+button[class*="from-"]::after,
+a[class*="from-"]::after,
+#submitAuthBtn::after {
+  content: "";
+  position: absolute;
+  top: -50%;
+  left: -65%;
+  width: 45%;
+  height: 200%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  transform: rotate(22deg);
+  transition: left 0.55s ease;
+  pointer-events: none;
+}
+
+button[class*="from-"]:hover,
+a[class*="from-"]:hover,
+#submitAuthBtn:hover {
+  transform: translateY(-2px);
+  background-position: 100% 50%;
+  box-shadow: 0 12px 28px rgba(161, 37, 104, 0.34), 0 4px 10px rgba(59, 24, 95, 0.22);
+}
+
+button[class*="from-"]:hover::after,
+a[class*="from-"]:hover::after,
+#submitAuthBtn:hover::after {
+  left: 135%;
+}
+
+button[class*="from-"]:active,
+a[class*="from-"]:active,
+#submitAuthBtn:active {
+  transform: scale(0.975) !important;
 }
 
 /* Secondary Lavender-Mist Buttons */
@@ -85,6 +260,15 @@ a[class*="bg-[#272640ff"],
   background-color: #EDE4F5 !important;
   color: #3B185F !important;
   border: 1px solid var(--border-color) !important;
+  transition: transform 0.22s var(--spring-ease), background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.22s ease !important;
+}
+
+html.dark-theme .cat-btn:not([class*="from-"]),
+html.dark-theme .phrase-btn,
+html.dark-theme .ai-quick-btn,
+html.dark-theme #guestTrialBtn {
+  background-color: rgba(68, 36, 104, 0.85) !important;
+  color: #F3E8FF !important;
 }
 
 button[class*="bg-[#272640ff"]:hover,
@@ -95,6 +279,8 @@ a[class*="bg-[#272640ff"]:hover,
 #guestTrialBtn:hover {
   background-color: #E0D0EE !important;
   border-color: #A12568 !important;
+  transform: translateY(-1.5px);
+  box-shadow: 0 6px 14px rgba(59, 24, 95, 0.12);
 }
 
 /* Badges & Pill Tags */
@@ -104,7 +290,7 @@ span[class*="bg-[#4d194dff"] {
   color: #FFFFFF !important;
 }
 
-/* Pure White Inputs with Pure Black (#111111) Typed Text */
+/* Pure White Inputs with Crisp #111111 Typed Text */
 input,
 select,
 textarea {
@@ -112,6 +298,7 @@ textarea {
   color: #111111 !important;
   border: 1.5px solid rgba(59, 24, 95, 0.26) !important;
   box-shadow: inset 0 1px 2px rgba(59, 24, 95, 0.05);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 input::placeholder,
@@ -124,32 +311,91 @@ input:focus,
 select:focus,
 textarea:focus {
   border-color: #A12568 !important;
-  box-shadow: 0 0 0 3px rgba(161, 37, 104, 0.2) !important;
+  box-shadow: 0 0 0 3px rgba(161, 37, 104, 0.22) !important;
   outline: none;
 }
 
 /* Progress & Confidence Bars */
 #holdBar,
 #masteryBar {
-  background-image: linear-gradient(90deg, #3B185F 0%, #A12568 100%) !important;
+  background-image: linear-gradient(90deg, #3B185F 0%, #A12568 55%, #EC4899 100%) !important;
+  background-size: 200% 100%;
+  animation: progressShimmer 2.4s linear infinite;
+}
+
+@keyframes progressShimmer {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+/* Dynamic Camera Recognition Halo */
+#cameraStage {
+  transition: box-shadow 0.28s ease, border-color 0.28s ease;
+}
+
+#cameraStage.cam-halo-tracking {
+  border-color: rgba(192, 132, 252, 0.7) !important;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.22), 0 14px 36px rgba(59, 24, 95, 0.35);
+}
+
+#cameraStage.cam-halo-holding {
+  border-color: #EC4899 !important;
+  box-shadow: 0 0 0 4px rgba(236, 72, 153, 0.35), 0 0 28px rgba(161, 37, 104, 0.55);
+}
+
+#cameraStage.cam-halo-matched {
+  border-color: #34D399 !important;
+  box-shadow: 0 0 0 5px rgba(52, 211, 153, 0.45), 0 0 36px rgba(16, 185, 129, 0.65);
 }
 
 .glow-blue-sm {
-  box-shadow: 0 0 22px rgba(161, 37, 104, 0.32);
+  box-shadow: 0 0 24px rgba(161, 37, 104, 0.36);
 }
 
 .mirror-view {
   transform: scaleX(-1);
 }
 
-/* Preserved Animations */
+/* Staggered Card & Float Animations */
 @keyframes lavenderFloat {
   0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-5px); }
+  50% { transform: translateY(-6px); }
 }
 
 .animate-lavender-float {
   animation: lavenderFloat 3.6s ease-in-out infinite;
+}
+
+@keyframes cardReveal {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.stagger-card {
+  animation: cardReveal 0.38s var(--spring-ease) both;
+}
+
+@keyframes toastSlideIn {
+  from { opacity: 0; transform: translateY(12px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.toast-enter {
+  animation: toastSlideIn 0.28s var(--spring-ease) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Mobile Landmark Camera & Layout Comfort */
@@ -197,6 +443,11 @@ textarea:focus {
     text-align: center !important;
   }
 
+  #cameraStage video.hidden,
+  #landmarkCameraBox video.hidden {
+    display: none !important;
+  }
+
   #cameraStage video,
   #landmarkCameraBox video,
   #webcamContainer video,
@@ -212,6 +463,5 @@ textarea:focus {
     width: 100% !important;
     height: 100% !important;
     object-fit: cover !important;
-    display: block !important;
   }
 }

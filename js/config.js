@@ -10,9 +10,11 @@ export const APP_CONFIG = {
   defaultLanguage: 'ISL', // 'ISL' (Indian Sign Language) | 'ASL' (American Sign Language)
   supportedLanguages: ['ISL', 'ASL'],
   mediaAssets: {
-    // Drop your future 3D model, video clips, and external voice-over audio paths here
-    aria3DModelUrl: '',       // e.g. './assets/models/aria.glb'
-    ariaVideoBaseUrl: '',     // e.g. './assets/videos/' (expects e.g. ISL_HELLO.mp4)
-    ariaAudioBaseUrl: ''      // e.g. './assets/audio/'  (expects e.g. ISL_HELLO.mp3)
+    // Developer-only 3D mentor GLB paths (users cannot upload/replace avatars)
+    femaleMentorGlb: './assets/paru.glb',
+    maleMentorGlb: './assets/uday.glb',
+    aria3DModelUrl: '',
+    ariaVideoBaseUrl: '',
+    ariaAudioBaseUrl: ''
   }
 };

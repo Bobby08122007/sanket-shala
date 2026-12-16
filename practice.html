@@ -36,7 +36,7 @@
 <body class="antialiased bg-[#FAF7FC] text-[#1F122B] selection:bg-[#3B185F] selection:text-white min-h-[100dvh] flex flex-col overflow-x-hidden">
   <header id="sanketHeader" class="sticky top-0 z-30 border-x-0 border-t-0 rounded-none px-4 lg:px-8 py-3"></header>
 
-  <main class="flex-1 max-w-7xl w-full mx-auto p-4 pb-24 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 pb-24 sm:px-6 sm:pt-6 sm:pb-24 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
     <div class="lg:col-span-8 space-y-6">
       <div class="glass-card rounded-3xl p-5 sm:p-6 space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -48,14 +48,35 @@
             <p class="text-xs sm:text-sm text-[#645375] mt-0.5">Learn progressively from ISL Alphabets (A–Z) to Words with two-hand 21-point landmark detection.</p>
           </div>
 
-          <div class="flex items-center p-1 rounded-xl bg-[#F3EDF8] border border-[#3B185F]/20">
-            <button id="modeInteractiveBtn" type="button" class="px-3 py-2 rounded-lg text-xs font-semibold text-white bg-gradient-to-r from-[#3B185F] to-[#A12568] shadow-sm min-h-[38px] transition cursor-pointer">
-              🖐️ Interactive Trainer
-            </button>
-            <button id="modeCameraBtn" type="button" class="px-3 py-2 rounded-lg text-xs font-semibold text-[#3B185F] hover:bg-[#E7DCF2] min-h-[38px] transition cursor-pointer">
-              📷 Landmark Camera
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex items-center p-1 rounded-xl bg-[#F3EDF8] border border-[#3B185F]/20">
+              <button id="modeInteractiveBtn" type="button" class="px-3 py-2 rounded-lg text-xs font-semibold text-white bg-gradient-to-r from-[#3B185F] to-[#A12568] shadow-sm min-h-[38px] transition cursor-pointer">
+                🖐️ Interactive Trainer
+              </button>
+              <button id="modeCameraBtn" type="button" class="px-3 py-2 rounded-lg text-xs font-semibold text-[#3B185F] hover:bg-[#E7DCF2] min-h-[38px] transition cursor-pointer">
+                📷 Landmark Camera
+              </button>
+            </div>
+            <button id="toggleTrainerModeBtn" type="button" title="Toggle Landmark Camera Calibration & Dataset Trainer (?train=1)"
+              class="hidden px-3 py-2 rounded-xl bg-[#EDE4F5] hover:bg-[#E0D0EE] border border-[#3B185F]/20 text-[11px] font-bold text-[#3B185F] min-h-[38px] transition cursor-pointer">
+              ⚙ Trainer Mode
             </button>
           </div>
+        </div>
+
+        <!-- First-Time 3-Step Walkthrough Banner -->
+        <div id="onboardingBanner" class="hidden rounded-2xl p-3.5 bg-gradient-to-r from-[#3B185F]/10 via-[#A12568]/10 to-[#F3EDF8] border border-[#A12568]/25 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2 text-xs text-[#1F122B]">
+            <span class="px-2 py-0.5 rounded-full bg-[#3B185F] text-white font-bold text-[10px]" style="color:#FFFFFF !important;">Quick Guide</span>
+            <span><strong>1.</strong> Watch Paru/Uday</span>
+            <span class="text-[#A12568] font-bold">→</span>
+            <span><strong>2.</strong> Match Handshape</span>
+            <span class="text-[#A12568] font-bold">→</span>
+            <span><strong>3.</strong> Hold 1.2s for XP</span>
+          </div>
+          <button id="dismissOnboardingBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white/80 hover:bg-white text-[11px] font-bold text-[#3B185F] border border-[#3B185F]/20 cursor-pointer">
+            Got it ✕
+          </button>
         </div>
 
         <!-- Male / Female Mentor Selector -->
@@ -120,11 +141,11 @@
         <!-- Camera Landmark Classifier Panel -->
         <div id="cameraPanel" class="hidden space-y-3">
           <div id="cameraAlert" class="hidden rounded-2xl p-4 bg-[#A12568] text-xs text-white font-medium"></div>
-          <div id="cameraStage" class="relative w-full min-h-[340px] sm:min-h-0 sm:aspect-video rounded-2xl overflow-hidden bg-[#1F122B] border border-[#3B185F]/30 flex items-center justify-center p-4 sm:p-6">
-            <video id="webcamEl" autoplay playsinline webkit-playsinline="true" muted class="w-full h-full object-cover mirror-view hidden"></video>
-            <canvas id="skeletonCanvas" class="absolute inset-0 w-full h-full pointer-events-none mirror-view"></canvas>
+          <div id="cameraStage" class="relative w-full min-h-[340px] sm:min-h-0 sm:aspect-video rounded-2xl overflow-hidden bg-[#1F122B] border border-[#3B185F]/30 flex items-center justify-center">
+            <video id="webcamEl" autoplay playsinline webkit-playsinline="true" muted class="absolute inset-0 w-full h-full object-cover mirror-view hidden"></video>
+            <canvas id="skeletonCanvas" class="absolute inset-0 w-full h-full object-cover pointer-events-none mirror-view"></canvas>
 
-            <div id="camIdleOverlay" class="relative z-10 flex flex-col items-center justify-center text-center px-4 py-3">
+            <div id="camIdleOverlay" class="relative z-10 flex flex-col items-center justify-center text-center px-6 py-4">
               <p id="camStatusText" class="text-sm sm:text-base font-semibold text-white mb-1.5" style="color:#FFFFFF !important;">ISL Landmark Classifier Ready</p>
               <p class="text-xs text-white/85 mb-4 leading-relaxed max-w-xs" style="color:rgba(255,255,255,0.85) !important;">Show your hand clearly and hold the matching ISL sign steady for 1.2s to earn XP.</p>
               <button id="startCamBtn" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#3B185F] to-[#A12568] hover:opacity-95 hover:-translate-y-0.5 text-white font-semibold text-xs sm:text-sm shadow-md min-h-[44px] transition cursor-pointer whitespace-nowrap">
@@ -132,7 +153,7 @@
               </button>
             </div>
 
-            <div id="camTopHud" class="hidden absolute top-2 sm:top-3 left-2 sm:left-3 right-2 sm:right-3 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+            <div id="camTopHud" class="hidden absolute top-2 sm:top-3 left-2 sm:left-3 right-2 sm:right-3 z-20 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
               <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
                 <div class="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl bg-[#2A0E47]/90 backdrop-blur-md border border-white/25 flex items-center gap-1.5 sm:gap-2">
                   <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
@@ -143,18 +164,144 @@
                   <span id="handsDetectedBadge" class="text-[11px] sm:text-xs font-semibold text-white" style="color:#FFFFFF !important;">0 Hands</span>
                 </div>
               </div>
-              <button id="stopCamBtn" type="button" class="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl bg-[#A12568] hover:opacity-95 text-white text-[11px] sm:text-xs font-semibold min-h-[34px] transition cursor-pointer">
-                Stop Camera
-              </button>
+              <div class="flex items-center gap-1.5">
+                <button id="flipCamBtn" type="button" title="Switch Front / Back Camera" class="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl bg-[#2A0E47]/90 hover:bg-[#3B185F] border border-white/25 text-white text-[11px] sm:text-xs font-semibold min-h-[34px] transition cursor-pointer">
+                  🔄 Flip
+                </button>
+                <button id="stopCamBtn" type="button" class="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl bg-[#A12568] hover:opacity-95 text-white text-[11px] sm:text-xs font-semibold min-h-[34px] transition cursor-pointer">
+                  Stop Camera
+                </button>
+              </div>
             </div>
 
-            <div id="camBottomHud" class="hidden absolute bottom-2 sm:bottom-3 left-2 sm:left-3 right-2 sm:right-3 p-2.5 sm:p-3 rounded-xl bg-[#2A0E47]/90 backdrop-blur-md border border-white/25">
+            <div id="camBottomHud" class="hidden absolute bottom-2 sm:bottom-3 left-2 sm:left-3 right-2 sm:right-3 z-20 p-2.5 sm:p-3 rounded-xl bg-[#2A0E47]/90 backdrop-blur-md border border-white/25">
               <div class="flex justify-between text-[11px] sm:text-xs mb-1">
                 <span id="matchStatusText" class="text-white font-medium truncate pr-2" style="color:#FFFFFF !important;">Place your hand clearly inside the frame.</span>
                 <span id="confidenceText" class="font-bold text-white shrink-0" style="color:#FFFFFF !important;">0%</span>
               </div>
               <div class="w-full h-2 rounded-full bg-white/20 overflow-hidden">
                 <div id="holdBar" class="h-full w-0 bg-gradient-to-r from-[#3B185F] to-[#A12568] transition-all duration-100"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Landmark Camera Training & Calibration Studio (?train=1 or Trainer Mode) -->
+          <div id="trainerPanel" class="hidden glass-subcard rounded-2xl p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded bg-[#A12568] text-white">Trainer &amp; Calibration</span>
+                  <h3 class="text-sm font-bold text-[#3B185F]">128-Dim Landmark Dataset Pipeline</h3>
+                </div>
+                <p class="text-[11px] text-[#645375] mt-0.5">Record multi-angle bursts directly from your camera to personalize or expand ISL sign accuracy.</p>
+              </div>
+              <span id="datasetTotalBadge" class="text-xs font-bold px-3 py-1 rounded-full bg-white border border-[#3B185F]/20 text-[#3B185F]">0 Samples</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div class="rounded-xl bg-white p-3 border border-[#3B185F]/15">
+                <span class="text-[10px] uppercase font-bold text-[#645375] block">Training Target</span>
+                <select id="trainLabelScope" class="mt-1 w-full px-2.5 py-1.5 rounded-lg text-xs font-semibold min-h-[36px]">
+                  <option value="sign">Exact Sign Label</option>
+                  <option value="key">Shared Posture Key</option>
+                </select>
+                <p id="trainTargetSummary" class="text-[11px] font-bold text-[#3B185F] mt-1.5 truncate">Label: A (0 samples)</p>
+              </div>
+
+              <div class="rounded-xl bg-white p-3 border border-[#3B185F]/15">
+                <span class="text-[10px] uppercase font-bold text-[#645375] block">Burst Size &amp; Threshold</span>
+                <div class="flex items-center gap-2 mt-1">
+                  <select id="burstCountSelect" class="flex-1 px-2 py-1.5 rounded-lg text-xs font-semibold min-h-[36px]">
+                    <option value="15">15 Samples</option>
+                    <option value="25" selected>25 Samples</option>
+                    <option value="40">40 Samples</option>
+                  </select>
+                  <span id="confThreshLabel" class="text-[11px] font-bold text-[#A12568] shrink-0">72%</span>
+                </div>
+                <input id="confThreshSlider" type="range" min="0.55" max="0.90" step="0.01" value="0.72" class="w-full mt-2 accent-[#A12568]" />
+              </div>
+
+              <div class="rounded-xl bg-white p-3 border border-[#3B185F]/15">
+                <span class="text-[10px] uppercase font-bold text-[#645375] block">Live k-NN Telemetry</span>
+                <p id="telemetryDist" class="text-xs font-mono font-bold text-[#3B185F] mt-1">Dist: — | Src: —</p>
+                <p id="telemetryVotes" class="text-[11px] text-[#645375] mt-1 truncate">Top: Waiting for hand...</p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="recordBurstBtn" type="button" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#3B185F] to-[#A12568] hover:opacity-95 text-white font-bold text-xs min-h-[40px] transition cursor-pointer">
+                ● Record 25 Samples
+              </button>
+              <button id="clearSignSamplesBtn" type="button" class="px-3.5 py-2.5 rounded-xl bg-[#EDE4F5] hover:bg-[#E0D0EE] border border-[#3B185F]/20 text-[#3B185F] font-bold text-xs min-h-[40px] transition cursor-pointer">
+                Clear Current Sign
+              </button>
+              <button id="exportDatasetBtn" type="button" class="px-3.5 py-2.5 rounded-xl bg-white hover:bg-[#FAF7FC] border border-[#3B185F]/25 text-[#3B185F] font-bold text-xs min-h-[40px] transition cursor-pointer">
+                ⬇ Export isl-dataset.json
+              </button>
+              <label class="px-3.5 py-2.5 rounded-xl bg-white hover:bg-[#FAF7FC] border border-[#3B185F]/25 text-[#3B185F] font-bold text-xs min-h-[40px] inline-flex items-center transition cursor-pointer">
+                ⬆ Import JSON
+                <input id="importDatasetInput" type="file" accept=".json,application/json" class="hidden" />
+              </label>
+              <button id="resetDatasetBtn" type="button" class="px-3.5 py-2.5 rounded-xl bg-white hover:bg-[#FAF7FC] border border-[#A12568]/35 text-[#A12568] font-bold text-xs min-h-[40px] transition cursor-pointer">
+                ↺ Reset Default Dataset
+              </button>
+            </div>
+
+            <div id="recordProgressWrap" class="hidden space-y-1">
+              <div class="flex justify-between text-[11px] font-semibold text-[#3B185F]">
+                <span id="recordProgressText">Capturing landmarks... Vary wrist angle slightly</span>
+                <span id="recordProgressPct">0%</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-white border border-[#3B185F]/15 overflow-hidden">
+                <div id="recordProgressBar" class="h-full w-0 bg-gradient-to-r from-[#3B185F] to-[#A12568] transition-all duration-100"></div>
+              </div>
+            </div>
+
+            <details class="rounded-xl bg-white border border-[#3B185F]/15 p-3">
+              <summary class="text-xs font-bold text-[#3B185F] cursor-pointer select-none">View All Trained Labels &amp; Sample Counts</summary>
+              <div id="datasetBreakdownGrid" class="mt-2.5 flex flex-wrap gap-1.5"></div>
+            </details>
+
+            <!-- Human Motion-Capture & Realistic Avatar Studio -->
+            <div class="rounded-2xl bg-white border border-[#3B185F]/20 p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded bg-[#3B185F] text-white">Human Mocap Studio</span>
+                    <h4 class="text-xs sm:text-sm font-bold text-[#3B185F]">Record Real Human Motion &amp; Facial Expressions → 3D Mentor</h4>
+                  </div>
+                  <p class="text-[11px] text-[#645375] mt-0.5">Captures your upper body, head nods, 21-point fingers, and face blendshapes to replace procedural IK with real human motion.</p>
+                </div>
+                <span id="mocapStatusBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#F3EDF8] text-[#3B185F]">0 Mocap Clips</span>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="recordMocapBtn" type="button" class="px-4 py-2 rounded-xl bg-gradient-to-r from-[#3B185F] to-[#A12568] hover:opacity-95 text-white font-bold text-xs min-h-[38px] transition cursor-pointer">
+                  🎬 Record 3s Human Mocap
+                </button>
+                <button id="previewMocapBtn" type="button" class="px-3.5 py-2 rounded-xl bg-[#EDE4F5] hover:bg-[#E0D0EE] border border-[#3B185F]/20 text-[#3B185F] font-bold text-xs min-h-[38px] transition cursor-pointer">
+                  ▶ Preview on 3D Mentor
+                </button>
+                <button id="deleteMocapBtn" type="button" class="px-3 py-2 rounded-xl bg-white hover:bg-[#FAF7FC] border border-[#A12568]/30 text-[#A12568] font-bold text-xs min-h-[38px] transition cursor-pointer">
+                  Clear Clip
+                </button>
+                <button id="exportMocapBtn" type="button" class="px-3 py-2 rounded-xl bg-white hover:bg-[#FAF7FC] border border-[#3B185F]/25 text-[#3B185F] font-bold text-xs min-h-[38px] transition cursor-pointer">
+                  ⬇ Export mocap-pack.json
+                </button>
+                <label class="px-3 py-2 rounded-xl bg-white hover:bg-[#FAF7FC] border border-[#3B185F]/25 text-[#3B185F] font-bold text-xs min-h-[38px] inline-flex items-center transition cursor-pointer">
+                  ⬆ Import Mocap
+                  <input id="importMocapInput" type="file" accept=".json,application/json" class="hidden" />
+                </label>
+              </div>
+
+              <div id="mocapProgressWrap" class="hidden space-y-1">
+                <div class="flex justify-between text-[11px] font-semibold text-[#3B185F]">
+                  <span id="mocapProgressText">Initializing Pose + Face + Hand Mocap...</span>
+                  <span id="mocapProgressPct">0%</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-[#F3EDF8] overflow-hidden">
+                  <div id="mocapProgressBar" class="h-full w-0 bg-gradient-to-r from-[#3B185F] to-[#A12568] transition-all duration-100"></div>
+                </div>
               </div>
             </div>
           </div>
@@ -182,8 +329,8 @@
   </main>
 
   <script type="module">
-    import { GestureRecognizer, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-    import { initPageShell, showToast } from './js/ui-shell.js';
+    import { GestureRecognizer, PoseLandmarker, FaceLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+    import { initPageShell, showToast, launchCelebrationConfetti } from './js/ui-shell.js';
     import {
       LEARNING_TRACK,
       FULL_CURRICULUM,
@@ -196,9 +343,29 @@
     import { renderSignVisual } from './js/hand-renderer.js';
     import {
       classifyLandmarks,
+      matchesTargetGesture,
       drawHandSkeleton,
-      seedDatasetFromUrl
+      seedDatasetFromUrl,
+      recordSample,
+      getDatasetStats,
+      clearSamplesForLabel,
+      exportDatasetJSON,
+      importDatasetJSON,
+      resetClassifierSmoothing,
+      setClassifierTuning,
+      getClassifierTuning
     } from './js/landmark-classifier.js';
+    import {
+      extractMocapFrame,
+      saveMocapClip,
+      getMocapClip,
+      deleteMocapClip,
+      getMocapStats,
+      exportMocapPackJSON,
+      importMocapPackJSON,
+      seedMocapPackFromUrl
+    } from './js/mocap-engine.js';
+    import { APP_CONFIG } from './js/config.js';
     import { awardXpAndSave, saveProfile } from './js/supabase-client.js';
     import { AriaMentorController } from './js/aria-mentor.js';
     import { mountSiteAssistant } from './js/sanket-assistant.js';
@@ -223,9 +390,20 @@
     const urlParams = new URLSearchParams(window.location.search);
     const requestedSignId = urlParams.get('sign') || localStorage.getItem(LAST_SIGN_STORAGE_KEY);
     let currentIdx = Math.max(0, curriculumList.findIndex((item) => item.id === requestedSignId));
+    const hashLower = window.location.hash.toLowerCase();
+    let isDevTrainerAllowed =
+      urlParams.get('train') === '1' ||
+      urlParams.get('mocap') === '1' ||
+      hashLower.includes('train') ||
+      hashLower.includes('mocap') ||
+      localStorage.getItem('sanket_dev_trainer') === '1';
+    let trainerMode = isDevTrainerAllowed;
 
     let recognizer = null;
+    let poseLandmarker = null;
+    let faceLandmarker = null;
     let camActive = false;
+    let facingMode = 'user';
     let rafId = null;
     let lastVideoTime = -1;
     let lastDetectTs = 0;
@@ -233,12 +411,15 @@
     let completing = false;
     let shellApi = null;
     let syncingGender = false;
+    let burstCapture = null;
+    let mocapCapture = null;
+    let confidenceThreshold = getClassifierTuning().confidenceThreshold;
 
     const aria = new AriaMentorController({
       mountSelector: '#ariaMentorPanel',
       onToast: showToast,
-      femaleGlb: './assets/aria.glb',
-      maleGlb: './assets/aaryan.glb',
+      femaleGlb: APP_CONFIG?.mediaAssets?.femaleMentorGlb || './assets/aria.glb',
+      maleGlb: APP_CONFIG?.mediaAssets?.maleMentorGlb || './assets/aaryan.glb',
       enable3D: true
     });
     aria.render();
@@ -364,17 +545,88 @@
       document.getElementById('masteryRatio').textContent = `${mastered.length} / ${curriculumList.length}`;
       document.getElementById('masteryBar').style.width = `${pct}%`;
 
-      aria.setPose(item.word, item.pose, currentLang);
+      aria.setPose(item.word, item.pose, currentLang, { id: item.id, steps: item.steps, hint: item.hint });
+      refreshTrainerStatsUI();
+    }
+
+    function getTrainingTargetSpec() {
+      const rawItem = curriculumList[currentIdx] || curriculumList[0];
+      const item = getSignVariant(rawItem, currentLang);
+      const scope = document.getElementById('trainLabelScope')?.value || 'sign';
+      if (scope === 'key') {
+        const k = String(item.classifierKey || item.word).toUpperCase().trim();
+        return { label: k, key: k, item };
+      }
+      return {
+        label: String(item.word || item.id).toUpperCase().trim(),
+        key: String(item.classifierKey || item.word).toUpperCase().trim(),
+        item
+      };
+    }
+
+    function refreshTrainerStatsUI() {
+      const stats = getDatasetStats();
+      const totalBadge = document.getElementById('datasetTotalBadge');
+      if (totalBadge) totalBadge.textContent = `${stats.total} Samples`;
+
+      const mocapStats = getMocapStats();
+      const mocapBadge = document.getElementById('mocapStatusBadge');
+      if (mocapBadge) {
+        const curItem = getSignVariant(curriculumList[currentIdx] || curriculumList[0], currentLang);
+        const hasCurMocap = Boolean(getMocapClip(curItem.id) || getMocapClip(curItem.word));
+        mocapBadge.textContent = `${mocapStats.count} Mocap Clips${hasCurMocap ? ' • Active Sign Recorded ✓' : ''}`;
+      }
+
+      const spec = getTrainingTargetSpec();
+      const targetStats = stats.byLabel[spec.label];
+      const summaryEl = document.getElementById('trainTargetSummary');
+      if (summaryEl) {
+        const c = targetStats ? targetStats.count : 0;
+        summaryEl.textContent = `Label: ${spec.label} (${c} samples)`;
+      }
+
+      const grid = document.getElementById('datasetBreakdownGrid');
+      if (grid) {
+        if (!stats.labels.length) {
+          grid.innerHTML = '<span class="text-[11px] text-[#645375]">No samples loaded yet.</span>';
+        } else {
+          grid.innerHTML = stats.labels
+            .map((entry) => {
+              const isCur = entry.label === spec.label;
+              return `<span class="px-2 py-1 rounded-lg text-[10px] font-bold border ${isCur ? 'bg-[#3B185F] text-white border-[#3B185F]' : 'bg-[#FAF7FC] text-[#3B185F] border-[#3B185F]/20'}" style="${isCur ? 'color:#FFFFFF !important;' : ''}">${entry.label}: ${entry.count} (${entry.h1}×1H, ${entry.h2}×2H)</span>`;
+            })
+            .join('');
+        }
+      }
+    }
+
+    function syncTrainerModeUI() {
+      const btn = document.getElementById('toggleTrainerModeBtn');
+      const panel = document.getElementById('trainerPanel');
+      if (btn) {
+        btn.className = `${isDevTrainerAllowed ? '' : 'hidden '}px-3 py-2 rounded-xl ${
+          trainerMode
+            ? 'bg-gradient-to-r from-[#3B185F] to-[#A12568] text-white text-[11px] font-bold min-h-[38px] shadow-sm transition cursor-pointer'
+            : 'bg-[#EDE4F5] hover:bg-[#E0D0EE] border border-[#3B185F]/20 text-[11px] font-bold text-[#3B185F] min-h-[38px] transition cursor-pointer'
+        }`;
+      }
+      if (panel) panel.classList.toggle('hidden', !(isDevTrainerAllowed && trainerMode));
+      refreshTrainerStatsUI();
     }
 
     function advanceAlongTrack() {
       stopAllMentorAudio();
+      resetClassifierSmoothing();
       const current = curriculumList[currentIdx];
       const next = typeof getNextSignInTrack === 'function' && current ? getNextSignInTrack(current.id) : curriculumList[(currentIdx + 1) % curriculumList.length];
       const nextIdx = curriculumList.findIndex((x) => x.id === next?.id);
       currentIdx = nextIdx >= 0 ? nextIdx : (currentIdx + 1) % curriculumList.length;
       holdStart = null;
       completing = false;
+      const hb = document.getElementById('holdBar');
+      if (hb) hb.style.width = '0%';
+      const ct = document.getElementById('confidenceText');
+      if (ct) ct.textContent = '0%';
       renderPracticeView();
     }
 
@@ -412,11 +664,37 @@
         }
         syncHeaderXpImmediately(userProfile.xp);
         renderPracticeView();
+        if (isFirstMastery) launchCelebrationConfetti();
         showToast(isFirstMastery ? `Mastered "${item.word}" (ISL)! +${pointsToAward} XP` : `Practiced "${item.word}"! +${pointsToAward} Bonus XP`, 'success');
         setTimeout(() => advanceAlongTrack(), 1100);
       } catch (err) {
         completing = false;
         showToast('Could not update XP right now. Please try again.', 'error');
+      }
+    }
+
+    async function initMediaPipeRecognizer() {
+      const vision = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+      const modelAssetPath = 'https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task';
+      const preferredDelegate = isMobileViewport ? 'CPU' : 'GPU';
+      try {
+        return await GestureRecognizer.createFromOptions(vision, {
+          baseOptions: { modelAssetPath, delegate: preferredDelegate },
+          runningMode: 'VIDEO',
+          numHands: 2,
+          minHandDetectionConfidence: 0.4,
+          minHandPresenceConfidence: 0.4,
+          minTrackingConfidence: 0.4
+        });
+      } catch {
+        return await GestureRecognizer.createFromOptions(vision, {
+          baseOptions: { modelAssetPath, delegate: 'CPU' },
+          runningMode: 'VIDEO',
+          numHands: 2,
+          minHandDetectionConfidence: 0.4,
+          minHandPresenceConfidence: 0.4,
+          minTrackingConfidence: 0.4
+        });
       }
     }
 
@@ -431,31 +709,35 @@
       try {
         if (!recognizer) {
           document.getElementById('camStatusText').textContent = 'Loading Two-Hand MediaPipe Landmark Model...';
-          const vision = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
-          recognizer = await GestureRecognizer.createFromOptions(vision, {
-            baseOptions: {
-              modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task',
-              delegate: isMobileViewport ? 'CPU' : 'GPU'
-            },
-            runningMode: 'VIDEO',
-            numHands: 2,
-            minHandDetectionConfidence: 0.35,
-            minHandPresenceConfidence: 0.35,
-            minTrackingConfidence: 0.35
-          });
+          recognizer = await initMediaPipeRecognizer();
         }
 
         const video = document.getElementById('webcamEl');
         const canvas = document.getElementById('skeletonCanvas');
+        if (video.srcObject) {
+          video.srcObject.getTracks().forEach((t) => t.stop());
+          video.srcObject = null;
+        }
+
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: isMobileViewport ? 640 : 1280 }, height: { ideal: isMobileViewport ? 480 : 720 }, facingMode: 'user' },
+          video: {
+            width: { ideal: isMobileViewport ? 640 : 1280 },
+            height: { ideal: isMobileViewport ? 480 : 720 },
+            facingMode: { ideal: facingMode }
+          },
           audio: false
         });
         video.srcObject = stream;
         await video.play();
 
+        const shouldMirror = facingMode === 'user';
+        video.classList.toggle('mirror-view', shouldMirror);
+        canvas.classList.toggle('mirror-view', shouldMirror);
+
         camActive = true;
         lastDetectTs = 0;
+        lastVideoTime = -1;
+        resetClassifierSmoothing();
         setMentorMotionState('listen');
         document.getElementById('camStatusText').textContent = '';
         document.getElementById('camIdleOverlay').classList.add('hidden');
@@ -464,11 +746,11 @@
         document.getElementById('camBottomHud').classList.remove('hidden');
 
         const ctx = canvas.getContext('2d');
-        const minFrameInterval = isMobileViewport ? 85 : 33;
+        const minFrameInterval = isMobileViewport ? 75 : 33;
 
         const tick = async (now = performance.now()) => {
           if (!camActive) return;
-          if (video.videoWidth && canvas.width !== video.videoWidth) {
+          if (video.videoWidth && (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight)) {
             canvas.width = video.videoWidth;
             canvas.height = video.videoHeight;
           }
@@ -481,38 +763,131 @@
             const hasHands = allHands.length > 0;
             const target = getSignVariant(curriculumList[currentIdx] || curriculumList[0], currentLang);
 
-            drawHandSkeleton(ctx, allHands, canvas.width, canvas.height);
-            document.getElementById('handsDetectedBadge').textContent =
-              allHands.length === 2 ? '2 Hands Tracked' : allHands.length === 1 ? '1 Hand Tracked' : 'No Hand';
+            // Handle active 3s Human Mocap recording (Pose + 2 Hands + Face Blendshapes)
+            if (mocapCapture && now >= mocapCapture.startAt) {
+              const elapsedSec = (now - mocapCapture.startAt) / 1000;
+              if (now - mocapCapture.lastSampleAt >= 45) {
+                mocapCapture.lastSampleAt = now;
+                let poseLm = null;
+                let faceBlend = null;
+                try {
+                  if (poseLandmarker) {
+                    const pRes = poseLandmarker.detectForVideo(video, now);
+                    poseLm = pRes?.landmarks?.[0] || null;
+                  }
+                } catch {}
+                try {
+                  if (faceLandmarker) {
+                    const fRes = faceLandmarker.detectForVideo(video, now);
+                    faceBlend = fRes?.faceBlendshapes?.[0]?.categories || null;
+                  }
+                } catch {}
+
+                const frame = extractMocapFrame({
+                  t: elapsedSec,
+                  poseLandmarks: poseLm,
+                  handLandmarks: allHands,
+                  handedness: res.handedness || res.handednesses || [],
+                  faceBlendshapes: faceBlend
+                });
+                mocapCapture.frames.push(frame);
+              }
+
+              const pct = Math.min(100, Math.round((elapsedSec / mocapCapture.durationSec) * 100));
+              document.getElementById('mocapProgressText').textContent =
+                `Recording "${mocapCapture.word}" (${elapsedSec.toFixed(1)}s / ${mocapCapture.durationSec.toFixed(1)}s) — perform sign naturally`;
+              document.getElementById('mocapProgressPct').textContent = `${pct}%`;
+              document.getElementById('mocapProgressBar').style.width = `${pct}%`;
+
+              if (elapsedSec >= mocapCapture.durationSec) {
+                const doneCapture = mocapCapture;
+                mocapCapture = null;
+                document.getElementById('mocapProgressWrap').classList.add('hidden');
+                document.getElementById('recordMocapBtn').disabled = false;
+                const saved = saveMocapClip(doneCapture.id, doneCapture.word, doneCapture.frames);
+                refreshTrainerStatsUI();
+                if (saved.ok) {
+                  showToast(`Recorded human mocap for "${doneCapture.word}" (${saved.frameCount} frames)!`, 'success');
+                  const item = getSignVariant(curriculumList[currentIdx] || curriculumList[0], currentLang);
+                  aria.demonstrate({ ...item, silent: true, spokenText: null });
+                } else {
+                  showToast(saved.reason || 'Mocap capture failed.', 'error');
+                }
+              }
+            }
+
+            // Handle active Trainer burst recording
+            if (burstCapture && hasHands && now - burstCapture.lastSavedAt >= 75) {
+              const rec = recordSample(allHands, {
+                label: burstCapture.label,
+                key: burstCapture.key,
+                preferSingleHand: false
+              });
+              if (rec.ok) {
+                burstCapture.captured += 1;
+                burstCapture.lastSavedAt = now;
+                const pct = Math.min(100, Math.round((burstCapture.captured / burstCapture.total) * 100));
+                document.getElementById('recordProgressText').textContent =
+                  `Capturing "${burstCapture.label}" (${burstCapture.captured}/${burstCapture.total}) — vary wrist tilt slightly`;
+                document.getElementById('recordProgressPct').textContent = `${pct}%`;
+                document.getElementById('recordProgressBar').style.width = `${pct}%`;
+                if (burstCapture.captured >= burstCapture.total) {
+                  const finishedLabel = burstCapture.label;
+                  const finishedCount = burstCapture.total;
+                  burstCapture = null;
+                  document.getElementById('recordProgressWrap').classList.add('hidden');
+                  document.getElementById('recordBurstBtn').disabled = false;
+                  refreshTrainerStatsUI();
+                  showToast(`Saved ${finishedCount} samples for "${finishedLabel}"!`, 'success');
+                }
+              }
+            }
 
             const cls = classifyLandmarks(allHands, mpGest, target);
+            const activeHands = cls.handCount || 0;
+            document.getElementById('handsDetectedBadge').textContent =
+              activeHands === 2 ? '2 Hands Tracked' : activeHands === 1 ? '1 Hand Tracked' : 'No Hand';
+
             const activeLabel = String(cls.displayLabel || '').toUpperCase().trim();
             const activeConf = cls.confidence || 0;
-            const targetWord = String(target.word || '').toUpperCase().trim();
+            const matchesTarget = activeHands > 0 && matchesTargetGesture(cls, target) && activeConf >= confidenceThreshold;
 
-            const matchesTarget =
-              hasHands &&
-              (activeLabel === targetWord ||
-                cls.key === target.classifierKey ||
-                (Array.isArray(target.aliases) && target.aliases.includes(cls.key)) ||
-                (target.id === 'w_hello' && (cls.key === 'OPEN_PALM' || cls.key === 'FOUR_UP'))) &&
-              activeConf >= 0.72;
+            drawHandSkeleton(ctx, allHands, canvas.width, canvas.height, {
+              preferSingleHand: false,
+              matched: matchesTarget
+            });
 
-            document.getElementById('detectedKeyLabel').textContent = hasHands
+            document.getElementById('detectedKeyLabel').textContent = activeHands > 0
               ? `${activeLabel} (${Math.round(activeConf * 100)}%)`
               : 'Show Hand in Frame';
             document.getElementById('matchStatusText').textContent = cls.coachTip || 'Match Hold Progress';
 
-            if (matchesTarget && !completing) {
+            if (trainerMode) {
+              const distTxt = typeof cls.nearestDist === 'number' && Number.isFinite(cls.nearestDist)
+                ? cls.nearestDist.toFixed(2)
+                : '—';
+              document.getElementById('telemetryDist').textContent = `Dist: ${distTxt} | Src: ${cls.source || '—'}`;
+              const votesStr = Array.isArray(cls.topCandidates) && cls.topCandidates.length
+                ? cls.topCandidates.map((c) => `${c.label} ${c.share ?? ''}%`).join(' • ')
+                : `Heuristic: ${cls.heuristicKey || cls.key}`;
+              document.getElementById('telemetryVotes').textContent = `Top: ${votesStr}`;
+            }
+
+            const stageEl = document.getElementById('cameraStage');
+            if (matchesTarget && !completing && !burstCapture && !mocapCapture) {
               if (!holdStart) holdStart = now;
               const progress = Math.min(1, (now - holdStart) / 1200);
               document.getElementById('confidenceText').textContent = `${Math.round(activeConf * 100)}% • ${Math.round(progress * 100)}%`;
               document.getElementById('holdBar').style.width = `${progress * 100}%`;
+              stageEl?.classList.remove('cam-halo-tracking', 'cam-halo-matched');
+              stageEl?.classList.add(progress >= 0.95 ? 'cam-halo-matched' : 'cam-halo-holding');
               if (progress >= 1) completeCurrentSign();
             } else {
               holdStart = null;
               document.getElementById('confidenceText').textContent = hasHands ? `${Math.round(activeConf * 100)}%` : '0%';
               document.getElementById('holdBar').style.width = '0%';
+              stageEl?.classList.remove('cam-halo-holding', 'cam-halo-matched');
+              stageEl?.classList.toggle('cam-halo-tracking', hasHands);
             }
           }
           rafId = requestAnimationFrame(tick);
@@ -526,6 +901,9 @@
 
     function stopCamera() {
       camActive = false;
+      burstCapture = null;
+      mocapCapture = null;
+      resetClassifierSmoothing();
       if (rafId) cancelAnimationFrame(rafId);
       const video = document.getElementById('webcamEl');
       if (video.srcObject) {
@@ -535,8 +913,23 @@
       video.classList.add('hidden');
       document.getElementById('camTopHud').classList.add('hidden');
       document.getElementById('camBottomHud').classList.add('hidden');
+      document.getElementById('cameraStage')?.classList.remove('cam-halo-tracking', 'cam-halo-holding', 'cam-halo-matched');
       document.getElementById('camStatusText').textContent = 'ISL Landmark Classifier Ready';
       document.getElementById('camIdleOverlay').classList.remove('hidden');
+      document.getElementById('recordProgressWrap')?.classList.add('hidden');
+      document.getElementById('mocapProgressWrap')?.classList.add('hidden');
+      const recBtn = document.getElementById('recordBurstBtn');
+      if (recBtn) recBtn.disabled = false;
+      const mocapBtn = document.getElementById('recordMocapBtn');
+      if (mocapBtn) mocapBtn.disabled = false;
+    }
+
+    function switchToCameraMode() {
+      stopAllMentorAudio();
+      document.getElementById('modeCameraBtn').className = ACTIVE_MODE_BTN_CLS;
+      document.getElementById('modeInteractiveBtn').className = INACTIVE_MODE_BTN_CLS;
+      document.getElementById('cameraPanel').classList.remove('hidden');
+      document.getElementById('interactivePanel').classList.add('hidden');
     }
 
     document.getElementById('modeInteractiveBtn').addEventListener('click', () => {
@@ -547,16 +940,213 @@
       stopCamera();
     });
 
-    document.getElementById('modeCameraBtn').addEventListener('click', () => {
-      stopAllMentorAudio();
-      document.getElementById('modeCameraBtn').className = ACTIVE_MODE_BTN_CLS;
-      document.getElementById('modeInteractiveBtn').className = INACTIVE_MODE_BTN_CLS;
-      document.getElementById('cameraPanel').classList.remove('hidden');
-      document.getElementById('interactivePanel').classList.add('hidden');
+    document.getElementById('modeCameraBtn').addEventListener('click', switchToCameraMode);
+
+    document.getElementById('toggleTrainerModeBtn').addEventListener('click', () => {
+      if (!isDevTrainerAllowed) return;
+      trainerMode = !trainerMode;
+      if (trainerMode) switchToCameraMode();
+      syncTrainerModeUI();
+    });
+
+    window.addEventListener('hashchange', () => {
+      const h = window.location.hash.toLowerCase();
+      if (h.includes('train') || h.includes('mocap')) {
+        isDevTrainerAllowed = true;
+        trainerMode = true;
+        switchToCameraMode();
+        syncTrainerModeUI();
+      }
+    });
+
+    document.getElementById('flipCamBtn').addEventListener('click', async () => {
+      facingMode = facingMode === 'user' ? 'environment' : 'user';
+      if (camActive) await startCamera();
+    });
+
+    document.getElementById('trainLabelScope').addEventListener('change', refreshTrainerStatsUI);
+
+    document.getElementById('burstCountSelect').addEventListener('change', (e) => {
+      const n = e.target.value;
+      document.getElementById('recordBurstBtn').textContent = `● Record ${n} Samples`;
+    });
+
+    document.getElementById('confThreshSlider').addEventListener('input', (e) => {
+      confidenceThreshold = parseFloat(e.target.value) || 0.72;
+      setClassifierTuning({ confidenceThreshold });
+      document.getElementById('confThreshLabel').textContent = `${Math.round(confidenceThreshold * 100)}%`;
+    });
+
+    document.getElementById('recordBurstBtn').addEventListener('click', async () => {
+      if (!camActive) {
+        await startCamera();
+        if (!camActive) return;
+      }
+      const total = parseInt(document.getElementById('burstCountSelect').value, 10) || 25;
+      const spec = getTrainingTargetSpec();
+      burstCapture = {
+        label: spec.label,
+        key: spec.key,
+        total,
+        captured: 0,
+        lastSavedAt: 0
+      };
+      document.getElementById('recordBurstBtn').disabled = true;
+      document.getElementById('recordProgressWrap').classList.remove('hidden');
+      document.getElementById('recordProgressBar').style.width = '0%';
+      document.getElementById('recordProgressPct').textContent = '0%';
+      document.getElementById('recordProgressText').textContent = `Show "${spec.label}" in frame to start capturing...`;
+    });
+
+    document.getElementById('clearSignSamplesBtn').addEventListener('click', () => {
+      const spec = getTrainingTargetSpec();
+      const removed = clearSamplesForLabel(spec.label);
+      refreshTrainerStatsUI();
+      showToast(removed > 0 ? `Cleared ${removed} samples for "${spec.label}".` : `No samples found for "${spec.label}".`, 'info');
+    });
+
+    document.getElementById('exportDatasetBtn').addEventListener('click', () => {
+      const json = exportDatasetJSON();
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'isl-dataset.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Exported isl-dataset.json!', 'success');
+    });
+
+    document.getElementById('importDatasetInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const count = importDatasetJSON(text);
+        refreshTrainerStatsUI();
+        showToast(`Imported ${count} landmark samples!`, 'success');
+      } catch {
+        showToast('Invalid JSON dataset file.', 'error');
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    document.getElementById('resetDatasetBtn').addEventListener('click', async () => {
+      const count = await seedDatasetFromUrl('./assets/isl-dataset.json', { overwrite: true });
+      refreshTrainerStatsUI();
+      showToast(`Reset to bundled dataset (${count} samples).`, 'success');
+    });
+
+    async function ensureHolisticMocapModels() {
+      const vision = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+      if (!poseLandmarker) {
+        try {
+          poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
+            baseOptions: {
+              modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
+              delegate: 'CPU'
+            },
+            runningMode: 'VIDEO',
+            numPoses: 1
+          });
+        } catch (err) {
+          console.warn('PoseLandmarker fallback (hands-only mocap):', err);
+        }
+      }
+      if (!faceLandmarker) {
+        try {
+          faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
+            baseOptions: {
+              modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
+              delegate: 'CPU'
+            },
+            runningMode: 'VIDEO',
+            outputFaceBlendshapes: true,
+            numFaces: 1
+          });
+        } catch (err) {
+          console.warn('FaceLandmarker fallback:', err);
+        }
+      }
+    }
+
+    document.getElementById('recordMocapBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('recordMocapBtn');
+      const wrap = document.getElementById('mocapProgressWrap');
+      btn.disabled = true;
+      wrap.classList.remove('hidden');
+      document.getElementById('mocapProgressBar').style.width = '0%';
+      document.getElementById('mocapProgressPct').textContent = '0%';
+      document.getElementById('mocapProgressText').textContent = 'Starting camera & holistic mocap models...';
+
+      if (!camActive) {
+        await startCamera();
+        if (!camActive) {
+          btn.disabled = false;
+          wrap.classList.add('hidden');
+          return;
+        }
+      }
+
+      await ensureHolisticMocapModels();
+      const item = getSignVariant(curriculumList[currentIdx] || curriculumList[0], currentLang);
+      mocapCapture = {
+        id: item.id,
+        word: item.word,
+        durationSec: 3.0,
+        startAt: performance.now() + 450,
+        lastSampleAt: 0,
+        frames: []
+      };
+      document.getElementById('mocapProgressText').textContent = `Get ready to perform "${item.word}"...`;
+    });
+
+    document.getElementById('previewMocapBtn').addEventListener('click', () => {
+      const item = getSignVariant(curriculumList[currentIdx] || curriculumList[0], currentLang);
+      aria.demonstrate({ ...item, silent: true, spokenText: null });
+    });
+
+    document.getElementById('deleteMocapBtn').addEventListener('click', () => {
+      const item = getSignVariant(curriculumList[currentIdx] || curriculumList[0], currentLang);
+      const removed = deleteMocapClip(item.id, item.word);
+      refreshTrainerStatsUI();
+      showToast(removed ? `Cleared mocap clip for "${item.word}".` : `No mocap clip stored for "${item.word}".`, 'info');
+    });
+
+    document.getElementById('exportMocapBtn').addEventListener('click', () => {
+      const json = exportMocapPackJSON();
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'mocap-pack.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Exported mocap-pack.json!', 'success');
+    });
+
+    document.getElementById('importMocapInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const count = importMocapPackJSON(await file.text());
+        refreshTrainerStatsUI();
+        showToast(`Imported ${count} human mocap clips!`, 'success');
+      } catch {
+        showToast('Invalid mocap JSON file.', 'error');
+      } finally {
+        e.target.value = '';
+      }
     });
 
     selectEl.addEventListener('change', () => {
       stopAllMentorAudio();
+      resetClassifierSmoothing();
       const idx = curriculumList.findIndex((i) => i.id === selectEl.value);
       if (idx >= 0) { currentIdx = idx; holdStart = null; completing = false; renderPracticeView(); }
     });
@@ -571,7 +1161,11 @@
     document.getElementById('nextSignBtn').addEventListener('click', advanceAlongTrack);
     document.getElementById('startCamBtn').addEventListener('click', startCamera);
     document.getElementById('stopCamBtn').addEventListener('click', stopCamera);
-    window.addEventListener('beforeunload', () => { stopCamera(); stopAllMentorAudio(); aria.dispose(); });
+    window.addEventListener('beforeunload', () => {
+      stopCamera();
+      stopAllMentorAudio();
+      aria.dispose();
+    });
 
     function applyLoadedProfile(payload) {
       const nextProfile = payload?.profile && typeof payload.profile === 'object' ? payload.profile : payload;
@@ -584,8 +1178,23 @@
       renderPracticeView();
     }
 
-    await seedDatasetFromUrl('./assets/isl-dataset.json', { overwrite: true });
+    try {
+      if (!localStorage.getItem('sanket_onboarding_dismissed_v1')) {
+        document.getElementById('onboardingBanner')?.classList.remove('hidden');
+      }
+      document.getElementById('dismissOnboardingBtn')?.addEventListener('click', () => {
+        document.getElementById('onboardingBanner')?.classList.add('hidden');
+        try { localStorage.setItem('sanket_onboarding_dismissed_v1', '1'); } catch {}
+      });
+    } catch {}
+
+    await seedDatasetFromUrl('./assets/isl-dataset.json', { overwrite: false });
+    await seedMocapPackFromUrl('./assets/mocap-pack.json');
     renderPracticeView();
+    if (trainerMode) {
+      switchToCameraMode();
+    }
+    syncTrainerModeUI();
     shellApi = await initPageShell({ activePage: 'practice.html', onProfileLoaded: (data) => applyLoadedProfile(data) });
     if (shellApi) applyLoadedProfile(shellApi);
   </script>

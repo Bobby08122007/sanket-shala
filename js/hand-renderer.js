@@ -26,6 +26,20 @@ const WORD_TO_DIGIT = {
   HUNDRED: '100'
 };
 
+const KNOWN_SIGN_FILES = new Set([
+  '0.jpeg', '1.jpeg', '2.jpeg', '3.jpeg', '4.jpeg', '5.jpeg', '6.jpeg', '7.jpeg', '8.jpeg', '9.jpeg',
+  'a.png', 'b.png', 'c.png', 'd.png', 'e.png', 'f.png', 'g.png', 'h.png', 'i.png', 'j.png',
+  'k.png', 'l.png', 'm.png', 'n.png', 'o.png', 'p.png', 'q.png', 'r.png', 's.png', 't.png',
+  'u.png', 'v.png', 'w.png', 'x.png', 'y.png', 'z.png',
+  'brother.png', 'doctor.png', 'drink.png', 'eat.png', 'excuse%20me.png', 'family.png', 'father.png',
+  'fine.png', 'food.png', 'friend.png', 'good.png', 'goodbye.png', 'good_morning.png', 'good_night.png',
+  'happy.png', 'hello.png', 'help.png', 'home.png', 'how_are_you.png', 'i_love_you.png', 'learn.png',
+  'me.png', 'mother.png', 'namaste.png', 'no.png', 'now.png', 'ok.png', 'perfect.png', 'please.png',
+  'school.png', 'sorry.png', 'stop.png', 'thank_you.png', 'today.png', 'tommrow.png', 'understand.png',
+  'wait.png', 'water.png', 'welcome.png', 'well.png', 'what.png', 'when.png', 'where.png', 'why.png',
+  'work.png', 'yes.png', 'you.png'
+]);
+
 const SIGN_IMAGE_MAP = {
   // Greetings & Politeness
   NAMASTE: 'namaste.png',
@@ -43,17 +57,16 @@ const SIGN_IMAGE_MAP = {
   THANKS: 'thank_you.png',
   SORRY: 'sorry.png',
   PLEASE: 'please.png',
-  'EXCUSE ME': 'excuse_me.png',
+  'EXCUSE ME': 'excuse%20me.png',
   YES: 'yes.png',
   NO: 'no.png',
   GOOD: 'good.png',
   WELCOME: 'welcome.png',
   'GOOD MORNING': 'good_morning.png',
-  'GOOD AFTERNOON': 'good_afternoon.png',
   'GOOD NIGHT': 'good_night.png',
   'HOW ARE YOU': 'how_are_you.png',
   FINE: 'fine.png',
-  WELL: 'fine.png',
+  WELL: 'well.png',
   'FINE / WELL': 'fine.png',
 
   // Family, People & Daily Life
@@ -64,10 +77,8 @@ const SIGN_IMAGE_MAP = {
   MOTHER: 'mother.png',
   FATHER: 'father.png',
   BROTHER: 'brother.png',
-  SISTER: 'sister.png',
   FAMILY: 'family.png',
   FRIEND: 'friend.png',
-  TEACHER: 'teacher.png',
   DOCTOR: 'doctor.png',
   HOME: 'home.png',
   SCHOOL: 'school.png',
@@ -75,29 +86,13 @@ const SIGN_IMAGE_MAP = {
   'SCHOOL / STUDY': 'school.png',
   WORK: 'work.png',
   EAT: 'eat.png',
-  FOOD: 'eat.png',
+  FOOD: 'food.png',
   'EAT / FOOD': 'eat.png',
   DRINK: 'drink.png',
   WATER: 'water.png',
-  TEA: 'tea.png',
-  CHAI: 'tea.png',
-  'TEA / CHAI': 'tea.png',
-  MILK: 'milk.png',
-  SLEEP: 'sleep.png',
-  REST: 'sleep.png',
-  'SLEEP / REST': 'sleep.png',
-  BOOK: 'book.png',
-  READ: 'book.png',
-  'BOOK / READ': 'book.png',
-  PHONE: 'phone.png',
-  CALL: 'phone.png',
-  'PHONE / CALL': 'phone.png',
-  MONEY: 'money.png',
-  PAY: 'money.png',
-  'MONEY / PAY': 'money.png',
   HELP: 'help.png',
   OK: 'ok.png',
-  PERFECT: 'ok.png',
+  PERFECT: 'perfect.png',
   'OK / PERFECT': 'ok.png',
 
   // Questions, Time & Actions
@@ -105,42 +100,16 @@ const SIGN_IMAGE_MAP = {
   WHERE: 'where.png',
   WHEN: 'when.png',
   WHY: 'why.png',
-  WHO: 'who.png',
-  HOW: 'how.png',
   TODAY: 'today.png',
-  NOW: 'today.png',
+  NOW: 'now.png',
   'TODAY / NOW': 'today.png',
-  TOMORROW: 'tomorrow.png',
-  YESTERDAY: 'yesterday.png',
-  TIME: 'time.png',
-  CLOCK: 'time.png',
-  'TIME / CLOCK': 'time.png',
-  COME: 'come.png',
-  GO: 'go.png',
+  TOMORROW: 'tommrow.png',
   STOP: 'stop.png',
-  WAIT: 'stop.png',
+  WAIT: 'wait.png',
   'STOP / WAIT': 'stop.png',
   LEARN: 'learn.png',
   UNDERSTAND: 'understand.png',
-  SIGN: 'sign.png',
-  LANGUAGE: 'sign.png',
-  'SIGN / LANGUAGE': 'sign.png',
-  LISTEN: 'listen.png',
-  HEAR: 'listen.png',
-  'LISTEN / HEAR': 'listen.png',
-  SEE: 'see.png',
-  LOOK: 'see.png',
-  'SEE / LOOK': 'see.png',
-  GIVE: 'give.png',
-  TAKE: 'take.png',
   HAPPY: 'happy.png',
-  SAD: 'sad.png',
-  SICK: 'sick.png',
-  PAIN: 'sick.png',
-  'SICK / PAIN': 'sick.png',
-  FINISH: 'finish.png',
-  DONE: 'finish.png',
-  'FINISH / DONE': 'finish.png',
 
   // Alphabet A-Z
   A: 'a.png', 'LETTER A': 'a.png',
@@ -170,21 +139,17 @@ const SIGN_IMAGE_MAP = {
   Y: 'y.png', 'LETTER Y': 'y.png',
   Z: 'z.png', 'LETTER Z': 'z.png',
 
-  // Numbers
-  '0': '0.png', 'NUMBER 0': '0.png', ZERO: '0.png',
-  '1': '1.png', 'NUMBER 1': '1.png', ONE: '1.png',
-  '2': '2.png', 'NUMBER 2': '2.png', TWO: '2.png',
-  '3': '3.png', 'NUMBER 3': '3.png', THREE: '3.png',
-  '4': '4.png', 'NUMBER 4': '4.png', FOUR: '4.png',
-  '5': '5.png', 'NUMBER 5': '5.png', FIVE: '5.png',
-  '6': '6.png', 'NUMBER 6': '6.png', SIX: '6.png',
-  '7': '7.png', 'NUMBER 7': '7.png', SEVEN: '7.png',
-  '8': '8.png', 'NUMBER 8': '8.png', EIGHT: '8.png',
-  '9': '9.png', 'NUMBER 9': '9.png', NINE: '9.png',
-  '10': '10.png', 'NUMBER 10': '10.png', TEN: '10.png',
-  '20': '20.png', 'NUMBER 20': '20.png', TWENTY: '20.png',
-  '50': '50.png', 'NUMBER 50': '50.png', FIFTY: '50.png',
-  '100': '100.png', 'NUMBER 100': '100.png', HUNDRED: '100.png'
+  // Numbers 0-9 (.jpeg assets)
+  '0': '0.jpeg', 'NUMBER 0': '0.jpeg', ZERO: '0.jpeg',
+  '1': '1.jpeg', 'NUMBER 1': '1.jpeg', ONE: '1.jpeg',
+  '2': '2.jpeg', 'NUMBER 2': '2.jpeg', TWO: '2.jpeg',
+  '3': '3.jpeg', 'NUMBER 3': '3.jpeg', THREE: '3.jpeg',
+  '4': '4.jpeg', 'NUMBER 4': '4.jpeg', FOUR: '4.jpeg',
+  '5': '5.jpeg', 'NUMBER 5': '5.jpeg', FIVE: '5.jpeg',
+  '6': '6.jpeg', 'NUMBER 6': '6.jpeg', SIX: '6.jpeg',
+  '7': '7.jpeg', 'NUMBER 7': '7.jpeg', SEVEN: '7.jpeg',
+  '8': '8.jpeg', 'NUMBER 8': '8.jpeg', EIGHT: '8.jpeg',
+  '9': '9.jpeg', 'NUMBER 9': '9.jpeg', NINE: '9.jpeg'
 };
 
 export function resolveSignImageFile(pose = {}, signLabel = '') {
@@ -202,8 +167,15 @@ export function resolveSignImageFile(pose = {}, signLabel = '') {
     .trim()
     .toUpperCase();
 
+  const pickIfKnown = (candidate) => {
+    if (!candidate) return null;
+    if (KNOWN_SIGN_FILES.has(candidate)) return candidate;
+    return null;
+  };
+
   if (raw) {
-    if (SIGN_IMAGE_MAP[raw]) return SIGN_IMAGE_MAP[raw];
+    const direct = pickIfKnown(SIGN_IMAGE_MAP[raw]);
+    if (direct) return direct;
 
     const cleaned = raw
       .replace(/\s*\([^)]*\)/g, '')
@@ -212,9 +184,17 @@ export function resolveSignImageFile(pose = {}, signLabel = '') {
       .split('/')[0]
       .trim();
 
-    if (/^[0-9]+$/.test(cleaned)) return `${cleaned}.png`;
-    if (WORD_TO_DIGIT[cleaned]) return `${WORD_TO_DIGIT[cleaned]}.png`;
-    if (SIGN_IMAGE_MAP[cleaned]) return SIGN_IMAGE_MAP[cleaned];
+    if (/^[0-9]+$/.test(cleaned)) {
+      return pickIfKnown(`${cleaned}.jpeg`) || pickIfKnown(`${cleaned}.png`);
+    }
+    if (WORD_TO_DIGIT[cleaned]) {
+      const d = WORD_TO_DIGIT[cleaned];
+      return pickIfKnown(`${d}.jpeg`) || pickIfKnown(`${d}.png`);
+    }
+    if (SIGN_IMAGE_MAP[cleaned]) {
+      const hit = pickIfKnown(SIGN_IMAGE_MAP[cleaned]);
+      if (hit) return hit;
+    }
 
     const slug = cleaned
       .toLowerCase()
@@ -222,12 +202,14 @@ export function resolveSignImageFile(pose = {}, signLabel = '') {
       .replace(/^_+|_+$/g, '');
 
     if (WORD_TO_DIGIT[slug.toUpperCase()]) {
-      return `${WORD_TO_DIGIT[slug.toUpperCase()]}.png`;
+      const d = WORD_TO_DIGIT[slug.toUpperCase()];
+      return pickIfKnown(`${d}.jpeg`) || pickIfKnown(`${d}.png`);
     }
     if (SIGN_IMAGE_MAP[slug.toUpperCase()]) {
-      return SIGN_IMAGE_MAP[slug.toUpperCase()];
+      const hit = pickIfKnown(SIGN_IMAGE_MAP[slug.toUpperCase()]);
+      if (hit) return hit;
     }
-    if (slug) return `${slug}.png`;
+    return pickIfKnown(`${slug}.png`) || pickIfKnown(`${slug}.jpeg`);
   }
 
   const isTwoHand = Boolean(pose.twoHand || pose.hands === 2);
@@ -455,6 +437,11 @@ export function createHandSVG(pose = {}, signLabel = '') {
     ? renderTwoHandComposition(pose, uid)
     : renderSingleDetailedHand(pose, uid);
 
+  const badgeTag = pose?.badge
+    ? `<rect x="14" y="14" rx="10" width="44" height="24" fill="#3B185F" opacity="0.92" />
+       <text x="36" y="30" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="800" fill="#FFFFFF">${String(pose.badge).slice(0, 4)}</text>`
+    : '';
+
   const fallbackSvg = `
     <svg viewBox="0 0 200 200" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${key || 'ISL Hand Posture'}">
       <defs>
@@ -480,36 +467,26 @@ export function createHandSVG(pose = {}, signLabel = '') {
 
       ${innerArt}
       ${renderMotionOverlay(pose.motion)}
+      ${badgeTag}
     </svg>
   `;
 
   const imageFile = resolveSignImageFile(pose, signLabel);
   if (!imageFile) return fallbackSvg;
 
-  const baseName = imageFile.replace(/\.(png|jpe?g)$/i, '');
-  const imgSrc = `${SIGNS_BASE_PATH}/${baseName}.png`;
-  const jpegSrc = `${SIGNS_BASE_PATH}/${baseName}.jpeg`;
-  const jpgSrc = `${SIGNS_BASE_PATH}/${baseName}.jpg`;
+  const imgSrc = `${SIGNS_BASE_PATH}/${imageFile}`;
 
   return `
     <div class="w-full h-full flex items-center justify-center overflow-hidden">
       <img
         src="${imgSrc}"
-        data-jpeg="${jpegSrc}"
-        data-jpg="${jpgSrc}"
-        alt="${key || baseName} ISL sign"
+        alt="${key || imageFile} ISL sign"
+        loading="lazy"
+        decoding="async"
         class="w-full h-full object-contain rounded-xl"
         onerror="
-          if (!this.dataset.triedJpeg) {
-            this.dataset.triedJpeg = '1';
-            this.src = this.dataset.jpeg;
-          } else if (!this.dataset.triedJpg) {
-            this.dataset.triedJpg = '1';
-            this.src = this.dataset.jpg;
-          } else {
-            this.style.display = 'none';
-            if (this.nextElementSibling) this.nextElementSibling.style.display = 'flex';
-          }
+          this.style.display = 'none';
+          if (this.nextElementSibling) this.nextElementSibling.style.display = 'flex';
         "
       />
       <div class="w-full h-full items-center justify-center" style="display:none;">

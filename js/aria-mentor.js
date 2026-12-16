@@ -1,9 +1,13 @@
-// js/aria-mentor.js — Paru & Uday Centered 3D ISL Coach (Stomach-to-Headroom Framing)
+// js/aria-mentor.js — Paru & Uday Centered 3D ISL Coach (Studio PBR + Human Mocap + Procedural IK)
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { safeSpeakMentor, stopAllMentorAudio } from './ai-sign-session.js';
 import { createHandSVG } from './hand-renderer.js';
+import { VrmSignAnimator } from './vrm-sign-animator.js';
+import { setupStudioSceneAndLights, upgradeModelMaterialsForRealism } from './three-studio-lighting.js';
+import { getMocapClip } from './mocap-engine.js';
+import { APP_CONFIG } from './config.js';
 
 const MOTION_STYLE_ID = 'sanket-mentor-sign-animations';
 
@@ -50,45 +54,47 @@ export class AriaMentorController {
     this.mountSelector = options.mountSelector || '#ariaMentorPanel';
     this.onToast = typeof options.onToast === 'function' ? options.onToast : () => {};
     this.onUserSpoke = typeof options.onUserSpoke === 'function' ? options.onUserSpoke : null;
-    this.femaleGlb = options.femaleGlb || './assets/aria.glb';
-    this.maleGlb = options.maleGlb || './assets/aaryan.glb';
+    this.femaleGlb = options.femaleGlb || APP_CONFIG?.mediaAssets?.femaleMentorGlb || './assets/aria.glb';
+    this.maleGlb = options.maleGlb || APP_CONFIG?.mediaAssets?.maleMentorGlb || './assets/aaryan.glb';
 
     const savedGender = localStorage.getItem('sanket_shala_assistant_gender');
     this.gender = savedGender === 'male' ? 'male' : 'female';
     this.state = 'idle'; // 'idle' | 'listen' | 'talk' | 'demonstrate'
     this.playbackSpeed = 1.0;
-    this.currentSign = { label: 'HELLO', poseConfig: null, lang: 'ISL', steps: [], hint: '' };
+    this.currentSign = { id: '', label: 'HELLO', poseConfig: null, lang: 'ISL', steps: [], hint: '' };
 
     this._container = null;
     this._scene = null;
     this._camera = null;
     this._renderer = null;
     this._controls = null;
+    this._disposeStudioLights = null;
     this._clock = new THREE.Clock();
     this._rafId = null;
     this._resizeObserver = null;
 
     this._modelRoot = null;
-    this._rig = null;
-    this._morphMeshes = [];
-    this._restQuats = {};
-    this._targetQuats = {};
-    this._blinkTimer = 0;
-    this._nextBlinkAt = 2.6;
+    this._animator = new VrmSignAnimator();
 
     this._demoProgress = 0;
-    this._demoDuration = 4.2;
+    this._demoDuration = 2.6;
+    this._demoLoopsRemaining = 0;
+    this._isSpeakingSteps = false;
     this._isDemoPlaying = false;
     this._stepTimers = [];
 
     this._cameraFraming = {
       coachPos: new THREE.Vector3(0, 1.40, 1.78),
       coachTarget: new THREE.Vector3(0, 1.40, 0),
-      distance: 1.78
+      distance: 1.78,
+      handZoomPos: new THREE.Vector3(0, 1.25, 1.15),
+      handZoomTarget: new THREE.Vector3(0, 1.22, 0.15),
+      handZoomDist: 1.15
     };
+    this._handZoomMode = false;
 
     this._listenFallbackTimeout = null;
-    this._isLoadingGlb = false;
+    this._loadToken = 0;
     this._recognition = null;
     this._isListeningMic = false;
 
@@ -111,12 +117,16 @@ export class AriaMentorController {
 
     host.innerHTML = `
       <div class="glass-card rounded-3xl p-5 space-y-4">
-        <div class="flex items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <span class="text-[10px] uppercase tracking-wider font-bold px-2.5 py-0.5 rounded bg-[#3B185F] text-white" style="color:#FFFFFF !important;">3D ISL Coach</span>
+            <span class="inline-block whitespace-nowrap text-[10px] uppercase tracking-wider font-bold px-2.5 py-0.5 rounded bg-[#3B185F] text-white" style="color:#FFFFFF !important;">3D ISL Coach</span>
             <h2 id="mentorCardTitle" class="text-base font-bold text-[#3B185F] mt-1">${name}</h2>
           </div>
-          <div class="flex items-center gap-1.5">
+          <div class="flex flex-wrap items-center justify-end gap-1.5">
+            <button id="mentorZoomBtn" type="button" title="Toggle Close-Up Hand View"
+              class="px-2.5 py-1.5 rounded-full bg-[#EDE4F5] hover:bg-[#E0D0EE] border border-[#3B185F]/25 text-[#3B185F] text-[11px] font-bold transition cursor-pointer flex items-center gap-1 whitespace-nowrap">
+              <span>🔍</span><span id="mentorZoomLabel">Hand Zoom</span>
+            </button>
             <button id="mentorListenBtn" type="button"
               class="px-3 py-1.5 rounded-full bg-[#EDE4F5] hover:bg-[#E0D0EE] border border-[#3B185F]/25 text-[#3B185F] text-xs font-bold transition cursor-pointer flex items-center gap-1">
               <span>👂</span><span id="mentorListenLabel">Listen</span>
@@ -202,6 +212,24 @@ export class AriaMentorController {
 
     host.querySelector('#mentorListenBtn')?.addEventListener('click', () => this.toggleListenMode());
 
+    host.querySelector('#mentorZoomBtn')?.addEventListener('click', () => {
+      this._handZoomMode = !this._handZoomMode;
+      const lbl = host.querySelector('#mentorZoomLabel');
+      const btn = host.querySelector('#mentorZoomBtn');
+      if (lbl) {
+        lbl.textContent = this._handZoomMode ? 'Full Coach' : 'Hand Zoom';
+        lbl.style.setProperty('color', this._handZoomMode ? '#FFFFFF' : '#3B185F', 'important');
+      }
+      if (btn) {
+        btn.className = this._handZoomMode
+          ? 'px-2.5 py-1.5 rounded-full bg-[#3B185F] text-white text-[11px] font-bold transition cursor-pointer flex items-center gap-1 whitespace-nowrap shadow-sm'
+          : 'px-2.5 py-1.5 rounded-full bg-[#EDE4F5] hover:bg-[#E0D0EE] border border-[#3B185F]/25 text-[#3B185F] text-[11px] font-bold transition cursor-pointer flex items-center gap-1 whitespace-nowrap';
+        btn.style.color = this._handZoomMode ? '#FFFFFF' : '#3B185F';
+      }
+      if (lbl) lbl.style.color = this._handZoomMode ? '#FFFFFF' : '#3B185F';
+      this._applyCameraFraming();
+    });
+
     host.querySelector('#mentorReplayBtn')?.addEventListener('click', () => {
       this.demonstrate({
         label: this.currentSign.label,
@@ -215,11 +243,19 @@ export class AriaMentorController {
 
   _applyCameraFraming() {
     if (!this._camera || !this._controls) return;
-    this._camera.position.copy(this._cameraFraming.coachPos);
-    this._controls.target.copy(this._cameraFraming.coachTarget);
-    this._controls.minDistance = this._cameraFraming.distance;
-    this._controls.maxDistance = this._cameraFraming.distance;
-    this._camera.lookAt(this._cameraFraming.coachTarget);
+    if (this._handZoomMode) {
+      this._camera.position.copy(this._cameraFraming.handZoomPos);
+      this._controls.target.copy(this._cameraFraming.handZoomTarget);
+      this._controls.minDistance = this._cameraFraming.handZoomDist * 0.7;
+      this._controls.maxDistance = this._cameraFraming.handZoomDist * 1.4;
+      this._camera.lookAt(this._cameraFraming.handZoomTarget);
+    } else {
+      this._camera.position.copy(this._cameraFraming.coachPos);
+      this._controls.target.copy(this._cameraFraming.coachTarget);
+      this._controls.minDistance = this._cameraFraming.distance;
+      this._controls.maxDistance = this._cameraFraming.distance;
+      this._camera.lookAt(this._cameraFraming.coachTarget);
+    }
     this._controls.update();
   }
 
@@ -286,10 +322,12 @@ export class AriaMentorController {
   _clearStepTimers() {
     this._stepTimers.forEach((id) => clearTimeout(id));
     this._stepTimers = [];
+    this._isSpeakingSteps = false;
   }
 
   speakStepsSlowly(steps = [], fallbackText = '') {
     this._clearStepTimers();
+    this._isDemoPlaying = false;
     stopAllMentorAudio();
 
     const stripIntro = (val) =>
@@ -308,8 +346,15 @@ export class AriaMentorController {
     }
     if (!queue.length) return;
 
+    this._isSpeakingSteps = true;
+    this._isDemoPlaying = true;
+    this._demoLoopsRemaining = Math.max(2, queue.length);
+
     const speakAt = (idx) => {
       if (idx >= queue.length) {
+        this._isSpeakingSteps = false;
+        this._isDemoPlaying = false;
+        this._demoLoopsRemaining = 0;
         this.setState('idle');
         return;
       }
@@ -321,14 +366,17 @@ export class AriaMentorController {
         if (advanced) return;
         advanced = true;
         if (guardTimer) clearTimeout(guardTimer);
-        const pauseTimer = setTimeout(() => speakAt(idx + 1), 400);
+        const pauseTimer = setTimeout(() => speakAt(idx + 1), 350);
         this._stepTimers.push(pauseTimer);
       };
 
       safeSpeakMentor(line, this.gender, {
         styleLabel: 'SlowStep',
-        rate: 0.82,
-        onStart: () => this.setState('talk'),
+        rate: this.playbackSpeed === 0.5 ? 0.82 : this.playbackSpeed === 1.5 ? 1.18 : 0.94,
+        onStart: () => {
+          this._isDemoPlaying = true;
+          this.setState('demonstrate');
+        },
         onEnd: goNext
       });
 
@@ -348,6 +396,7 @@ export class AriaMentorController {
     }
 
     this._clearStepTimers();
+    this._isDemoPlaying = false;
     stopAllMentorAudio();
     this.setState('listen');
     this._updateListenUI(true);
@@ -490,19 +539,27 @@ export class AriaMentorController {
     this._updateSignCardAnimation();
   }
 
-  setPose(label, poseConfig = null, lang = 'ISL') {
+  setPose(label, poseConfig = null, lang = 'ISL', extra = {}) {
+    const cleanLabel = String(label || 'Sign').toUpperCase();
+    const nextId = extra?.id || this.currentSign.id || '';
     this.currentSign = {
       ...this.currentSign,
-      label: String(label || 'Sign').toUpperCase(),
+      id: nextId,
+      label: cleanLabel,
       poseConfig,
-      lang: lang || 'ISL'
+      lang: lang || 'ISL',
+      steps: Array.isArray(extra?.steps) ? extra.steps : this.currentSign.steps,
+      hint: typeof extra?.hint === 'string' ? extra.hint : this.currentSign.hint
     };
+    const clip = getMocapClip(nextId) || getMocapClip(cleanLabel);
+    this._demoDuration = clip ? Math.max(1.6, clip.duration || 2.6) : 2.6;
     this._updateCaptionAndHint();
     this._syncSignShowcaseVisual();
   }
 
   demonstrate(signOrConfig) {
     if (!signOrConfig) return;
+    const id = signOrConfig.id || '';
     const label = signOrConfig.label || signOrConfig.word || 'Sign';
     const poseConfig = signOrConfig.poseConfig || signOrConfig.pose || null;
     const lang = signOrConfig.lang || 'ISL';
@@ -510,6 +567,7 @@ export class AriaMentorController {
     const hint = signOrConfig.hint || signOrConfig.spokenText || '';
 
     this.currentSign = {
+      id,
       label: String(label).toUpperCase(),
       poseConfig,
       lang,
@@ -517,11 +575,15 @@ export class AriaMentorController {
       hint
     };
 
+    const clip = getMocapClip(id) || getMocapClip(this.currentSign.label);
+    this._demoDuration = clip ? Math.max(1.6, clip.duration || 2.6) : 2.6;
+
     this._updateCaptionAndHint();
     this._syncSignShowcaseVisual();
 
     this._demoProgress = 0;
     this._isDemoPlaying = true;
+    this._demoLoopsRemaining = 2;
     this.setState('demonstrate');
 
     if (signOrConfig.autoSpeakSteps !== false && !signOrConfig.silent) {
@@ -551,13 +613,15 @@ export class AriaMentorController {
 
     if (this._modelRoot && this._scene) {
       this._scene.remove(this._modelRoot);
+      this._disposeModelRoot(this._modelRoot);
     }
     this._modelRoot = null;
-    this._rig = null;
-    this._morphMeshes = [];
-    this._restQuats = {};
-    this._targetQuats = {};
+    this._animator = new VrmSignAnimator();
 
+    if (this._disposeStudioLights) {
+      this._disposeStudioLights();
+      this._disposeStudioLights = null;
+    }
     if (this._controls) {
       this._controls.dispose();
       this._controls = null;
@@ -587,7 +651,10 @@ export class AriaMentorController {
     const lng = this._container?.querySelector('#mentorSignLang');
     const hint = this._container?.querySelector('#mentorHintText');
     if (lbl) lbl.textContent = this.currentSign.label;
-    if (lng) lng.textContent = this.currentSign.lang;
+    if (lng) {
+      const hasMocap = Boolean(getMocapClip(this.currentSign.id) || getMocapClip(this.currentSign.label));
+      lng.textContent = hasMocap ? `${this.currentSign.lang} • Human Mocap` : this.currentSign.lang;
+    }
     if (hint) {
       const desc = this.currentSign.hint || this.currentSign.poseConfig?.hint || `Follow the illustrated sign guide for ${this.currentSign.label} in ISL.`;
       hint.textContent = `${this.getMentorName()} • ${desc}`;
@@ -613,9 +680,7 @@ export class AriaMentorController {
     });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    this._disposeStudioLights = setupStudioSceneAndLights(renderer, scene);
 
     mount.innerHTML = '';
     mount.appendChild(renderer.domElement);
@@ -632,18 +697,6 @@ export class AriaMentorController {
     controls.maxPolarAngle = Math.PI * 0.54;
     controls.minAzimuthAngle = -0.35;
     controls.maxAzimuthAngle = 0.35;
-
-    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x3b185f, 1.55);
-    hemiLight.position.set(0, 3, 2);
-    scene.add(hemiLight);
-
-    const keyLight = new THREE.DirectionalLight(0xfffaf5, 1.85);
-    keyLight.position.set(1.1, 2.2, 2.8);
-    scene.add(keyLight);
-
-    const fillLight = new THREE.DirectionalLight(0xffffff, 1.15);
-    fillLight.position.set(-0.9, 1.4, 2.4);
-    scene.add(fillLight);
 
     this._scene = scene;
     this._camera = camera;
@@ -665,22 +718,32 @@ export class AriaMentorController {
       if (this._isDemoPlaying) {
         this._demoProgress += (delta * this.playbackSpeed) / this._demoDuration;
         if (this._demoProgress >= 1.0) {
-          this._demoProgress = 0;
-          this._isDemoPlaying = false;
-          if (this.state === 'demonstrate') this.setState('idle');
-          else this._updateSignCardAnimation();
+          this._demoProgress = this._demoProgress % 1.0;
+          if (!this._isSpeakingSteps) {
+            if (this._demoLoopsRemaining > 1) {
+              this._demoLoopsRemaining -= 1;
+            } else {
+              this._demoProgress = 0;
+              this._demoLoopsRemaining = 0;
+              this._isDemoPlaying = false;
+              if (this.state === 'demonstrate') this.setState('idle');
+              else this._updateSignCardAnimation();
+            }
+          }
         }
       }
 
-      if (this._modelRoot && this._rig) {
-        this._updateFacialExpressions(elapsed, delta);
-        this._solveCoachPose(elapsed);
-
-        const alpha = 1 - Math.exp(-9.0 * delta);
-        this._modelRoot.traverse((node) => {
-          if (this._targetQuats[node.uuid]) {
-            node.quaternion.slerp(this._targetQuats[node.uuid], alpha);
-          }
+      if (this._modelRoot && this._animator?.rig) {
+        this._animator.updatePose({
+          root: this._modelRoot,
+          state: this.state,
+          elapsed,
+          delta,
+          isDemoPlaying: this._isDemoPlaying,
+          demoCycleT: this._demoProgress,
+          signLabel: this.currentSign.label,
+          signId: this.currentSign.id,
+          poseConfig: this.currentSign.poseConfig
         });
       }
 
@@ -692,9 +755,23 @@ export class AriaMentorController {
     animate();
   }
 
+  _disposeModelRoot(root) {
+    if (!root) return;
+    root.traverse((node) => {
+      if (node.isMesh) {
+        node.geometry?.dispose?.();
+        const mats = Array.isArray(node.material) ? node.material : [node.material];
+        mats.forEach((m) => {
+          m?.map?.dispose?.();
+          m?.dispose?.();
+        });
+      }
+    });
+  }
+
   async _loadGlbModel(url) {
-    if (!this._scene || this._isLoadingGlb) return;
-    this._isLoadingGlb = true;
+    if (!this._scene) return;
+    const token = ++this._loadToken;
 
     const loader = new GLTFLoader();
     try {
@@ -702,19 +779,25 @@ export class AriaMentorController {
         loader.load(url, resolve, undefined, reject);
       });
 
-      if (!this._scene) return;
-      if (this._modelRoot) this._scene.remove(this._modelRoot);
+      if (!this._scene || token !== this._loadToken) {
+        this._disposeModelRoot(gltf?.scene);
+        return;
+      }
+      if (this._modelRoot) {
+        this._scene.remove(this._modelRoot);
+        this._disposeModelRoot(this._modelRoot);
+      }
 
       const root = gltf.scene;
+      upgradeModelMaterialsForRealism(root);
       this._orientAndNormalizeVRM(root);
-      this._rig = this._calibrateSkinnedRig(root);
+      this._animator.calibrate(root);
       this._scene.add(root);
       this._modelRoot = root;
     } catch (err) {
+      if (token !== this._loadToken) return;
       console.warn('GLB load warning:', url, err);
       this.onToast(`Could not load ${url}. Check that the file is in ./assets/.`, 'info');
-    } finally {
-      this._isLoadingGlb = false;
     }
   }
 
@@ -726,20 +809,16 @@ export class AriaMentorController {
 
     let headObj = null;
     let eyeObj = null;
-    this._morphMeshes = [];
-
     root.traverse((node) => {
       if (node.isSkinnedMesh) {
         node.frustumCulled = false;
-        if (node.morphTargetDictionary && node.morphTargetInfluences) {
-          this._morphMeshes.push(node);
-        }
       }
-      const n = (node.name || '').toLowerCase();
-      if (n === 'avatar_head' || (n.includes('head') && !n.includes('normalized') && !n.includes('end') && !n.includes('mesh'))) {
+      const rawLower = (node.name || '').toLowerCase();
+      const n = rawLower.replace(/^mixamorig:?/, '').replace(/_\d+$/, '');
+      if (n === 'avatar_head' || n === 'head' || (n.includes('head') && !n.includes('normalized') && !n.includes('end') && !n.includes('mesh') && !n.includes('top'))) {
         headObj = node;
       }
-      if (n === 'avatar_eyel' || (n.includes('eyel') && !n.includes('normalized') && !n.includes('end'))) {
+      if (n === 'avatar_eyel' || n === 'lefteye' || (n.includes('eyel') && !n.includes('normalized') && !n.includes('end'))) {
         eyeObj = node;
       }
     });
@@ -792,146 +871,13 @@ export class AriaMentorController {
     const fovRad = THREE.MathUtils.degToRad(this._camera ? this._camera.fov : 34);
     const camDistance = visibleHeight / (2 * Math.tan(fovRad * 0.5));
 
+    const handZoomCenterY = modelMinY + totalHeight * 0.745;
     this._cameraFraming.distance = camDistance;
     this._cameraFraming.coachTarget.set(0, targetY, 0);
     this._cameraFraming.coachPos.set(0, targetY, camDistance);
+    this._cameraFraming.handZoomTarget.set(0, handZoomCenterY, 0.14);
+    this._cameraFraming.handZoomDist = camDistance * 0.70;
+    this._cameraFraming.handZoomPos.set(0, handZoomCenterY + 0.02, camDistance * 0.70);
     this._applyCameraFraming();
-  }
-
-  _calibrateSkinnedRig(root) {
-    this._restQuats = {};
-    this._targetQuats = {};
-    const rig = {
-      head: null,
-      neck: null,
-      chest: null,
-      rArm: null,
-      rForeArm: null,
-      rHand: null,
-      lArm: null,
-      lForeArm: null,
-      lHand: null
-    };
-
-    const skinnedBones = new Map();
-    root.traverse((node) => {
-      if (node.isSkinnedMesh && node.skeleton?.bones) {
-        node.skeleton.bones.forEach((b) => skinnedBones.set(b.uuid, b));
-      }
-    });
-
-    const bonePool = skinnedBones.size > 0 ? Array.from(skinnedBones.values()) : [];
-
-    bonePool.forEach((bone) => {
-      const n = (bone.name || '').toLowerCase();
-      if (n.includes('normalized_')) return;
-
-      this._restQuats[bone.uuid] = bone.quaternion.clone();
-      this._targetQuats[bone.uuid] = bone.quaternion.clone();
-
-      if (n.includes('head') && !n.includes('end')) rig.head = bone;
-      else if (n.includes('neck')) rig.neck = bone;
-      else if (n.includes('spine2') || n.includes('chest')) rig.chest = bone;
-      else if (n.includes('right')) {
-        if (n.endsWith('rightarm') || n.includes('upperarm')) rig.rArm = bone;
-        else if (n.includes('forearm') || n.includes('lowerarm')) rig.rForeArm = bone;
-        else if (n.endsWith('righthand') || n.includes('wrist')) rig.rHand = bone;
-      } else if (n.includes('left')) {
-        if (n.endsWith('leftarm') || n.includes('upperarm')) rig.lArm = bone;
-        else if (n.includes('forearm') || n.includes('lowerarm')) rig.lForeArm = bone;
-        else if (n.endsWith('lefthand') || n.includes('wrist')) rig.lHand = bone;
-      }
-    });
-
-    return rig;
-  }
-
-  _updateFacialExpressions(elapsed, delta) {
-    if (!this._morphMeshes.length) return;
-
-    this._blinkTimer += delta;
-    let blinkWeight = 0;
-    if (this._blinkTimer >= this._nextBlinkAt) {
-      const t = (this._blinkTimer - this._nextBlinkAt) / 0.16;
-      if (t <= 1.0) blinkWeight = Math.sin(t * Math.PI);
-      else {
-        this._blinkTimer = 0;
-        this._nextBlinkAt = 2.4 + Math.random() * 2.4;
-      }
-    }
-
-    const isTalking = this.state === 'talk' || this.state === 'demonstrate';
-    const mouthA = isTalking ? Math.max(0, Math.sin(elapsed * 11.5)) * 0.40 : 0;
-    const mouthO = isTalking ? Math.max(0, Math.cos(elapsed * 7.8)) * 0.26 : 0;
-
-    this._morphMeshes.forEach((mesh) => {
-      const dict = mesh.morphTargetDictionary;
-      const inf = mesh.morphTargetInfluences;
-      if (dict.Head_BlinkL !== undefined) inf[dict.Head_BlinkL] = blinkWeight;
-      if (dict.Head_BlinkR !== undefined) inf[dict.Head_BlinkR] = blinkWeight;
-      if (dict.Head_A !== undefined) inf[dict.Head_A] = mouthA;
-      if (dict.Head_O !== undefined) inf[dict.Head_O] = mouthO;
-    });
-  }
-
-  _setLocalEuler(bone, x, y, z) {
-    if (!bone || !this._restQuats[bone.uuid]) return;
-    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'XYZ'));
-    this._targetQuats[bone.uuid] = this._restQuats[bone.uuid].clone().multiply(q);
-  }
-
-  _aimBoneWorld(bone, childBone, worldDir) {
-    if (!bone || !childBone || !bone.parent || !this._restQuats[bone.uuid]) return;
-    const restLocalDir = childBone.position.clone();
-    if (restLocalDir.lengthSq() < 1e-6) return;
-    restLocalDir.normalize();
-
-    const parentWorldQ = new THREE.Quaternion();
-    bone.parent.getWorldQuaternion(parentWorldQ);
-
-    const desiredInParent = worldDir
-      .clone()
-      .normalize()
-      .applyQuaternion(parentWorldQ.clone().invert());
-
-    const restQ = this._restQuats[bone.uuid];
-    const restDirInParent = restLocalDir.clone().applyQuaternion(restQ);
-    const qSwing = new THREE.Quaternion().setFromUnitVectors(restDirInParent, desiredInParent);
-
-    this._targetQuats[bone.uuid] = qSwing.multiply(restQ);
-  }
-
-  _solveCoachPose(elapsed) {
-    const r = this._rig;
-    if (!r) return;
-
-    if (r.chest) {
-      const breath = Math.sin(elapsed * 1.9) * 0.015;
-      const lean = this.state === 'listen' ? 0.05 : this.state === 'demonstrate' ? 0.025 : 0;
-      this._setLocalEuler(r.chest, breath + lean, 0, 0);
-    }
-
-    if (r.head) {
-      let pitch = Math.sin(elapsed * 1.1) * 0.018;
-      let yaw = Math.sin(elapsed * 0.75) * 0.035;
-      let roll = Math.sin(elapsed * 0.55) * 0.015;
-
-      if (this.state === 'listen') {
-        pitch = 0.04 + Math.max(0, Math.sin(elapsed * 4.4)) * 0.14;
-        yaw = 0.03;
-        roll = 0.055;
-      } else if (this.state === 'talk' || this.state === 'demonstrate') {
-        pitch = Math.sin(elapsed * 4.8) * 0.04;
-        yaw = Math.sin(elapsed * 2.4) * 0.055;
-        roll = Math.sin(elapsed * 1.8) * 0.025;
-      }
-
-      this._setLocalEuler(r.head, pitch, yaw, roll);
-    }
-
-    this._aimBoneWorld(r.rArm, r.rForeArm, new THREE.Vector3(-0.16, -0.98, 0.06));
-    this._aimBoneWorld(r.rForeArm, r.rHand, new THREE.Vector3(-0.10, -0.99, 0.10));
-    this._aimBoneWorld(r.lArm, r.lForeArm, new THREE.Vector3(0.16, -0.98, 0.06));
-    this._aimBoneWorld(r.lForeArm, r.lHand, new THREE.Vector3(0.10, -0.99, 0.10));
   }
 }

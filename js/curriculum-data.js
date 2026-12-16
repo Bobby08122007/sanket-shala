@@ -196,15 +196,15 @@ export const GREETINGS_WORDS = [
     stageLabel: 'Stage 3 • Greetings & Politeness',
     level: 'Intermediate',
     classifierKey: 'THANK_YOU',
-    aliases: ['OPEN_PALM', 'FOUR_UP'],
+    aliases: ['OPEN_PALM', 'FOUR_UP', 'TWO_HAND_OPEN', 'TWO_HAND_NAMASTE'],
     xp: 30,
     motion: 'forward',
     isl: {
       classifierKey: 'THANK_YOU',
-      aliases: ['OPEN_PALM', 'FOUR_UP'],
+      aliases: ['OPEN_PALM', 'FOUR_UP', 'TWO_HAND_OPEN', 'TWO_HAND_NAMASTE'],
       pose: { thumb: 'out', index: 'up', middle: 'up', ring: 'up', pinky: 'up', motion: 'forward' },
-      hint: 'ISL: Touch flat fingertips near chin/mouth and sweep forward.',
-      steps: ['Bring flat fingertips near chin.', 'Keep palm angled inward then outward.', 'Sweep hand smoothly forward.']
+      hint: 'ISL: Touch flat fingertips near chin/mouth and sweep smoothly forward (1 or 2 hands).',
+      steps: ['Bring flat fingertips near chin.', 'Keep palm angled inward then outward.', 'Sweep hand smoothly forward and hold steady.']
     }
   },
   {

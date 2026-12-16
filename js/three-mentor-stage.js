@@ -1,7 +1,9 @@
-// js/three-mentor-stage.js — Three.js GLB 3D Mentor Stage (with SVG/Callback Fallback)
+// js/three-mentor-stage.js — Three.js GLB 3D Mentor Stage (with Procedural VRM Sign Animator + Fallback)
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { VrmSignAnimator } from './vrm-sign-animator.js';
+import { setupStudioSceneAndLights, upgradeModelMaterialsForRealism } from './three-studio-lighting.js';
 
 const STATE_CONFIG = {
   listen: {
@@ -58,11 +60,16 @@ export class ThreeMentorStage {
     this.baseModelScale = 1;
     this.rimLight = null;
 
-    // Animation & morph targets
+    // Animation & VRM procedural skeletal animator
     this.mixer = null;
     this.actions = [];
     this.activeAction = null;
     this.mouthMorphs = [];
+    this.animator = new VrmSignAnimator();
+    this.activeSignLabel = 'HELLO';
+    this.activePoseConfig = { thumb: 'out', index: 'spread', middle: 'spread', ring: 'spread', pinky: 'spread', motion: 'wave' };
+    this.teachTimer = 0;
+    this._disposeStudioLights = null;
 
     // Loaders
     this.dracoLoader = new DRACOLoader();
@@ -86,6 +93,7 @@ export class ThreeMentorStage {
       const height = Math.max(180, this.containerEl.clientHeight || 224);
 
       this.scene = new THREE.Scene();
+      this.scene.userData.__sanketFrontHookAttached = true;
 
       this.camera = new THREE.PerspectiveCamera(32, width / height, 0.1, 50);
       this.camera.position.set(0, 0.12, 2.75);
@@ -97,28 +105,10 @@ export class ThreeMentorStage {
       });
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       this.renderer.setSize(width, height);
-      this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-      this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      this.renderer.toneMappingExposure = 1.08;
+      this._disposeStudioLights = setupStudioSceneAndLights(this.renderer, this.scene);
 
       this.containerEl.innerHTML = '';
       this.containerEl.appendChild(this.renderer.domElement);
-
-      // Three-point studio lighting for realistic 3D character shading
-      const hemiLight = new THREE.HemisphereLight(0xf0f9ff, 0x0f172a, 1.35);
-      this.scene.add(hemiLight);
-
-      const keyLight = new THREE.DirectionalLight(0xffffff, 1.75);
-      keyLight.position.set(1.6, 2.2, 2.8);
-      this.scene.add(keyLight);
-
-      const fillLight = new THREE.DirectionalLight(0xbae6fd, 0.7);
-      fillLight.position.set(-1.8, 0.6, 1.8);
-      this.scene.add(fillLight);
-
-      this.rimLight = new THREE.PointLight(0x34d399, 1.25, 7);
-      this.rimLight.position.set(-1.2, 1.2, -1.4);
-      this.scene.add(this.rimLight);
 
       this.rootGroup = new THREE.Group();
       this.scene.add(this.rootGroup);
@@ -181,38 +171,76 @@ export class ThreeMentorStage {
         this._clearActiveModel();
 
         const model = gltf.scene;
+        upgradeModelMaterialsForRealism(model);
+        model.position.set(0, 0, 0);
+        model.rotation.set(0, 0, 0);
+        model.scale.setScalar(1);
+        model.updateMatrixWorld(true);
 
-        // Normalize scale & center model cleanly in view
-        const box = new THREE.Box3().setFromObject(model);
+        // Orient avatar front-facing (+Z toward camera) using head/eye check
+        let headObj = null;
+        let eyeObj = null;
+        model.traverse((node) => {
+          if (node.isSkinnedMesh) node.frustumCulled = false;
+          const n = (node.name || '').toLowerCase().replace(/^mixamorig:?/, '').replace(/_\d+$/, '');
+          if (n === 'avatar_head' || n === 'head' || (n.includes('head') && !n.includes('normalized') && !n.includes('end') && !n.includes('mesh') && !n.includes('top'))) {
+            headObj = node;
+          }
+          if (n === 'avatar_eyel' || n === 'lefteye' || (n.includes('eyel') && !n.includes('normalized') && !n.includes('end'))) {
+            eyeObj = node;
+          }
+        });
+        if (headObj && eyeObj) {
+          const pHead = new THREE.Vector3();
+          const pEye = new THREE.Vector3();
+          headObj.getWorldPosition(pHead);
+          eyeObj.getWorldPosition(pEye);
+          if (pEye.z < pHead.z) {
+            model.rotation.y = Math.PI;
+            model.updateMatrixWorld(true);
+          }
+        }
+
+        // Normalize scale & frame stomach-to-headroom cleanly
+        const box = new THREE.Box3().setFromObject(model, true);
         const size = new THREE.Vector3();
         const center = new THREE.Vector3();
         box.getSize(size);
         box.getCenter(center);
 
         const maxDim = Math.max(size.x, size.y, size.z) || 1;
-        const targetHeight = 1.72;
-        const fitScale = targetHeight / maxDim;
-
+        const fitScale = 1.72 / maxDim;
         model.scale.setScalar(fitScale);
         model.position.set(
           -center.x * fitScale,
-          -center.y * fitScale - 0.04,
+          -box.min.y * fitScale,
           -center.z * fitScale
         );
+        model.updateMatrixWorld(true);
 
-        // Collect mouth/jaw morph targets for speech lip-sync if present
-        model.traverse((node) => {
-          if (node.isMesh && node.morphTargetDictionary && node.morphTargetInfluences) {
-            Object.entries(node.morphTargetDictionary).forEach(([name, idx]) => {
-              if (/mouth|jaw|viseme|open|aa|oh/i.test(name)) {
-                this.mouthMorphs.push({ influences: node.morphTargetInfluences, index: idx });
-              }
-            });
-          }
-        });
+        const finalBox = new THREE.Box3().setFromObject(model, true);
+        const finalCenter = new THREE.Vector3();
+        finalBox.getCenter(finalCenter);
+        model.position.x -= finalCenter.x;
+        model.position.z -= finalCenter.z;
+        model.updateMatrixWorld(true);
 
-        // Setup AnimationMixer if the GLB contains animation clips
-        if (Array.isArray(gltf.animations) && gltf.animations.length > 0) {
+        if (this.camera && !finalBox.isEmpty()) {
+          const totalH = Math.max(0.5, finalBox.max.y - finalBox.min.y);
+          const stomachY = finalBox.min.y + totalH * 0.48;
+          const topHeadY = finalBox.max.y + totalH * 0.08;
+          const targetY = (stomachY + topHeadY) * 0.5;
+          const visH = topHeadY - stomachY;
+          const fovRad = THREE.MathUtils.degToRad(this.camera.fov || 32);
+          const camDist = visH / (2 * Math.tan(fovRad * 0.5));
+          this.camera.position.set(0, targetY, camDist);
+          this.camera.lookAt(0, targetY, 0);
+        }
+
+        this.animator.calibrate(model);
+
+        // Only use embedded clips if rig calibration found no humanoid arm bones
+        if (!this.animator?.rig?.rArm && Array.isArray(gltf.animations) && gltf.animations.length > 0) {
           this.mixer = new THREE.AnimationMixer(model);
           this.actions = gltf.animations.map((clip) => ({
             name: clip.name.toLowerCase(),
@@ -249,6 +277,12 @@ export class ThreeMentorStage {
       this.activeAction.fadeOut(0.25);
     }
     this.activeAction = matched.action;
+  }
+
+  setSign(label = 'HELLO', poseConfig = null) {
+    this.activeSignLabel = String(label || 'HELLO').toUpperCase();
+    if (poseConfig) this.activePoseConfig = poseConfig;
+    this.teachTimer = 0;
   }
 
   setState(nextState = 'listen') {
@@ -300,7 +334,7 @@ export class ThreeMentorStage {
     if (this.disposed || !this.renderer || !this.scene || !this.camera) return;
     this.rafId = requestAnimationFrame(this._animate);
 
-    const delta = this.clock.getDelta();
+    const delta = Math.min(this.clock.getDelta(), 0.05);
     this.elapsed += delta;
     if (this.mixer) this.mixer.update(delta);
 
@@ -312,26 +346,28 @@ export class ThreeMentorStage {
     this.pokeImpulse.yaw *= 0.9;
     this.pokeImpulse.pitch *= 0.9;
 
-    // Drive morph-target mouth movement while talking
-    if (this.mouthMorphs.length) {
-      const targetOpen =
-        this.state === 'talk'
-          ? 0.25 + Math.abs(Math.sin(this.elapsed * 13)) * 0.55
-          : 0;
-      for (const m of this.mouthMorphs) {
-        m.influences[m.index] += (targetOpen - m.influences[m.index]) * 0.28;
-      }
+    if (this.activeModel && this.animator?.rig && !this.actions.length) {
+      this.teachTimer = (this.teachTimer + delta * 0.45) % 1.0;
+      this.animator.updatePose({
+        root: this.activeModel,
+        state: this.state,
+        elapsed: this.elapsed,
+        delta,
+        isDemoPlaying: this.state === 'teach',
+        demoCycleT: this.teachTimer,
+        signLabel: this.activeSignLabel,
+        poseConfig: this.activePoseConfig
+      });
     }
 
     if (this.rootGroup) {
-      const bobY = Math.sin(this.elapsed * cfg.bobSpeed) * cfg.bobAmp;
-      const stateYaw = Math.sin(this.elapsed * (cfg.bobSpeed * 0.6)) * cfg.yawAmp;
-      const stateRoll = Math.cos(this.elapsed * (cfg.bobSpeed * 0.45)) * (cfg.yawAmp * 0.35);
+      const bobY = Math.sin(this.elapsed * cfg.bobSpeed) * (cfg.bobAmp * 0.4);
+      const stateYaw = Math.sin(this.elapsed * (cfg.bobSpeed * 0.6)) * (cfg.yawAmp * 0.5);
 
       this.rootGroup.position.y = bobY;
-      this.rootGroup.rotation.y = this.pointerSmooth.x * 0.38 + stateYaw + this.pokeImpulse.yaw;
-      this.rootGroup.rotation.x = this.pointerSmooth.y * 0.2 + this.pokeImpulse.pitch;
-      this.rootGroup.rotation.z = -this.pointerSmooth.x * 0.05 + stateRoll;
+      this.rootGroup.rotation.y = this.pointerSmooth.x * 0.25 + stateYaw + this.pokeImpulse.yaw;
+      this.rootGroup.rotation.x = this.pointerSmooth.y * 0.1 + this.pokeImpulse.pitch;
+      this.rootGroup.rotation.z = -this.pointerSmooth.x * 0.02;
 
       const s = this.rootGroup.scale.x;
       const nextS = s + (cfg.scaleMul - s) * 0.1;
@@ -351,6 +387,8 @@ export class ThreeMentorStage {
     window.removeEventListener('resize', this._onResize);
 
     this._clearActiveModel();
+    this._disposeStudioLights?.();
+    this._disposeStudioLights = null;
     this.dracoLoader?.dispose();
     if (this.renderer) {
       this.renderer.dispose();

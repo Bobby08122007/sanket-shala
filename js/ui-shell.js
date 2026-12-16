@@ -3,6 +3,74 @@ import { getActiveProfile, saveProfile, signOutUser, supabase } from './supabase
 
 const GUEST_TRIAL_DURATION_MS = 15 * 60 * 1000;
 const GUEST_TRIAL_KEY = 'sanket_guest_trial_start';
+const THEME_STORAGE_KEY = 'sanket_shala_theme';
+
+let spotlightBound = false;
+
+export function initThemeFromStorage() {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    document.documentElement.classList.toggle('dark-theme', saved === 'dark');
+  } catch {}
+}
+
+export function bindCardSpotlightEffect() {
+  if (spotlightBound || typeof document === 'undefined') return;
+  spotlightBound = true;
+  document.addEventListener('pointermove', (e) => {
+    const card = e.target?.closest?.('.glass-subcard, .seq-card, .alpha-item');
+    if (!card) return;
+    const rect = card.getBoundingClientRect();
+    card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+    card.style.setProperty('--my', `${e.clientY - rect.top}px`);
+  }, { passive: true });
+}
+
+export function launchCelebrationConfetti() {
+  if (typeof window === 'undefined' || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+  const canvas = document.createElement('canvas');
+  canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9999;';
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  document.body.appendChild(canvas);
+
+  const ctx = canvas.getContext('2d');
+  const colors = ['#3B185F', '#A12568', '#F472B6', '#FBBF24', '#34D399', '#C084FC'];
+  const particles = Array.from({ length: 48 }, () => ({
+    x: canvas.width * (0.25 + Math.random() * 0.5),
+    y: canvas.height * 0.55,
+    vx: (Math.random() - 0.5) * 11,
+    vy: -6 - Math.random() * 9,
+    size: 5 + Math.random() * 5,
+    rot: Math.random() * Math.PI * 2,
+    vrot: (Math.random() - 0.5) * 0.25,
+    color: colors[Math.floor(Math.random() * colors.length)]
+  }));
+
+  let frame = 0;
+  const step = () => {
+    frame += 1;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (const p of particles) {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.34;
+      p.rot += p.vrot;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.globalAlpha = Math.max(0, 1 - frame / 68);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+      ctx.restore();
+    }
+    if (frame < 68) requestAnimationFrame(step);
+    else canvas.remove();
+  };
+  requestAnimationFrame(step);
+}
+
+initThemeFromStorage();
 
 const ACTIVE_NAV_CLS =
   'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-[#3B185F] shadow-sm whitespace-nowrap min-h-[38px] inline-flex items-center transition';
@@ -85,6 +153,9 @@ let authListenerBound = false;
 let profileUpdateHandler = null;
 
 export async function initPageShell({ activePage = 'practice.html', onLanguageChange = null, onProfileLoaded = null } = {}) {
+  initThemeFromStorage();
+  bindCardSpotlightEffect();
+
   if (guestTimerInterval) {
     clearInterval(guestTimerInterval);
     guestTimerInterval = null;
@@ -211,6 +282,11 @@ export async function initPageShell({ activePage = 'practice.html', onLanguageCh
             <span id="shellXpText" class="text-xs font-bold text-white">${xpVal} XP</span>
           </div>
 
+          <button id="shellThemeBtn" type="button" title="Toggle Royal Night / Pearl Theme"
+            class="px-2.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold text-white min-h-[38px] transition cursor-pointer">
+            ${document.documentElement.classList.contains('dark-theme') ? '☀️' : '🌙'}
+          </button>
+
           ${isAuthenticated
             ? `<button id="shellLogoutBtn" type="button" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-semibold text-white min-h-[38px] transition cursor-pointer">Logout</button>`
             : `<a href="index.html" style="color:#3B185F !important;" class="px-3.5 py-2 rounded-xl bg-white hover:bg-[#FAF7FC] text-xs font-bold min-h-[38px] inline-flex items-center transition">Sign In</a>`
@@ -240,6 +316,14 @@ export async function initPageShell({ activePage = 'practice.html', onLanguageCh
     headerEl.querySelector('#shellLogoutBtn')?.addEventListener('click', async () => {
       await signOutUser();
       window.location.href = 'index.html';
+    });
+
+    const themeBtn = headerEl.querySelector('#shellThemeBtn');
+    themeBtn?.addEventListener('click', () => {
+      const nextDark = !document.documentElement.classList.contains('dark-theme');
+      document.documentElement.classList.toggle('dark-theme', nextDark);
+      try { localStorage.setItem(THEME_STORAGE_KEY, nextDark ? 'dark' : 'light'); } catch {}
+      themeBtn.textContent = nextDark ? '☀️' : '🌙';
     });
   }
 

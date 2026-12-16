@@ -1,6 +1,7 @@
 // js/sanket-assistant.js — Conversational ISL Mentor (Paru & Uday) + Smooth Voice & Front-Facing 3D Stage
 import * as THREE from 'three';
 import { ThreeMentorStage } from './three-mentor-stage.js';
+import { APP_CONFIG } from './config.js';
 
 const STORAGE_KEY_GENDER = 'sanket_shala_assistant_gender';
 const STORAGE_KEY_FEEDBACK = 'sanket_shala_user_feedback';
@@ -11,7 +12,7 @@ const MENTORS = {
     id: 'female',
     name: 'Paru',
     role: 'Female ISL Sign Mentor',
-    modelSrc: './assets/aria.glb',
+    modelSrc: APP_CONFIG?.mediaAssets?.femaleMentorGlb || './assets/aria.glb',
     voicePitch: 1.0,
     voiceRate: 1.0,
     voiceRegex: /\b(heera|neerja|veena|zira|samantha|hazel|susan|jenny|paru|aria)\b/i,
@@ -22,7 +23,7 @@ const MENTORS = {
     id: 'male',
     name: 'Uday',
     role: 'Male ISL Sign Mentor',
-    modelSrc: './assets/aaryan.glb',
+    modelSrc: APP_CONFIG?.mediaAssets?.maleMentorGlb || './assets/aaryan.glb',
     voicePitch: 1.0,
     voiceRate: 1.0,
     voiceRegex: /\b(ravi|hemant|prabhat|rishi|david|mark|daniel|george|james|uday|aaryan)\b/i,
@@ -1246,6 +1247,8 @@ export function mountSiteAssistant(options = {}) {
 
     const reply = generateReply(trimmed, mentor.name);
     if (reply.isSignGuide) {
+      const matchedKey = findExplicitSignRequest(trimmed.toLowerCase());
+      if (matchedKey) assistantThreeStage?.setSign?.(matchedKey);
       assistantThreeStage?.interactWithUser?.();
       setAssistantMotionState('teach');
     }
