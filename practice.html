@@ -36,7 +36,7 @@
 <body class="antialiased bg-[#FAF7FC] text-[#1F122B] selection:bg-[#3B185F] selection:text-white min-h-[100dvh] flex flex-col overflow-x-hidden">
   <header id="sanketHeader" class="sticky top-0 z-30 border-x-0 border-t-0 rounded-none px-4 lg:px-8 py-3"></header>
 
-  <main class="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 pb-24 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
     <div class="lg:col-span-8 space-y-6">
       <div class="glass-card rounded-3xl p-5 sm:p-6 space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -120,14 +120,14 @@
         <!-- Camera Landmark Classifier Panel -->
         <div id="cameraPanel" class="hidden space-y-3">
           <div id="cameraAlert" class="hidden rounded-2xl p-4 bg-[#A12568] text-xs text-white font-medium"></div>
-          <div id="cameraStage" class="relative w-full min-h-[300px] sm:aspect-video rounded-2xl overflow-hidden bg-[#1F122B] border border-[#3B185F]/30 flex items-center justify-center">
+          <div id="cameraStage" class="relative w-full min-h-[340px] sm:min-h-0 sm:aspect-video rounded-2xl overflow-hidden bg-[#1F122B] border border-[#3B185F]/30 flex items-center justify-center p-4 sm:p-6">
             <video id="webcamEl" autoplay playsinline webkit-playsinline="true" muted class="w-full h-full object-cover mirror-view hidden"></video>
             <canvas id="skeletonCanvas" class="absolute inset-0 w-full h-full pointer-events-none mirror-view"></canvas>
 
-            <div id="camIdleOverlay" class="text-center p-5 sm:p-6 max-w-sm">
-              <p id="camStatusText" class="text-sm font-semibold text-white mb-1" style="color:#FFFFFF !important;">ISL Landmark Classifier Ready</p>
-              <p class="text-xs text-white/80 mb-4" style="color:rgba(255,255,255,0.85) !important;">Show your hand clearly and hold the matching ISL sign steady for 1.2s to earn XP.</p>
-              <button id="startCamBtn" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#3B185F] to-[#A12568] hover:opacity-95 hover:-translate-y-0.5 text-white font-semibold text-xs shadow-md min-h-[44px] transition cursor-pointer">
+            <div id="camIdleOverlay" class="relative z-10 w-full max-w-md mx-auto text-center px-3 py-2 flex flex-col items-center justify-center" style="position:relative; inset:auto; left:auto; right:auto; width:100%; max-width:28rem; margin:0 auto; text-align:center;">
+              <p id="camStatusText" class="text-sm sm:text-base font-semibold text-white mb-1.5" style="color:#FFFFFF !important;">ISL Landmark Classifier Ready</p>
+              <p class="text-xs text-white/85 mb-4 leading-relaxed" style="color:rgba(255,255,255,0.85) !important;">Show your hand clearly and hold the matching ISL sign steady for 1.2s to earn XP.</p>
+              <button id="startCamBtn" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#3B185F] to-[#A12568] hover:opacity-95 hover:-translate-y-0.5 text-white font-semibold text-xs sm:text-sm shadow-md min-h-[44px] transition cursor-pointer whitespace-nowrap">
                 Enable Live Webcam
               </button>
             </div>
@@ -156,25 +156,6 @@
               <div class="w-full h-2 rounded-full bg-white/20 overflow-hidden">
                 <div id="holdBar" class="h-full w-0 bg-gradient-to-r from-[#3B185F] to-[#A12568] transition-all duration-100"></div>
               </div>
-            </div>
-          </div>
-
-          <!-- Custom ISL Sign Trainer Toolbar -->
-          <div class="glass-subcard rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2.5">
-            <div>
-              <p class="text-xs font-bold text-[#3B185F]">Live ISL Model Trainer (k-NN)</p>
-              <p id="trainerSampleStatus" class="text-[11px] text-[#645375]">Custom samples saved: 0 • Record 15 samples to personalize any sign</p>
-            </div>
-            <div class="flex flex-wrap items-center gap-1.5">
-              <button id="recordSamplesBtn" type="button" class="px-3 py-2 rounded-xl bg-gradient-to-r from-[#3B185F] to-[#A12568] hover:opacity-95 text-white font-bold text-xs min-h-[38px] transition cursor-pointer">
-                ● Record 15 Samples
-              </button>
-              <button id="exportDatasetBtn" type="button" class="px-3 py-2 rounded-xl bg-[#EDE4F5] hover:bg-[#E0D0EE] border border-[#3B185F]/20 text-[#3B185F] font-bold text-xs min-h-[38px] transition cursor-pointer">
-                ⬇ Export JSON
-              </button>
-              <button id="clearDatasetBtn" type="button" class="px-3 py-2 rounded-xl bg-white hover:bg-[#FAF7FC] border border-[#3B185F]/20 text-[#A12568] font-bold text-xs min-h-[38px] transition cursor-pointer">
-                Clear
-              </button>
             </div>
           </div>
         </div>
@@ -215,11 +196,7 @@
     import { renderSignVisual } from './js/hand-renderer.js';
     import {
       classifyLandmarks,
-      drawHandSkeleton,
-      recordCustomSignSample,
-      getCustomSampleCount,
-      clearCustomSignSamples,
-      exportCustomDatasetJSON
+      drawHandSkeleton
     } from './js/landmark-classifier.js';
     import { awardXpAndSave, saveProfile } from './js/supabase-client.js';
     import { AriaMentorController } from './js/aria-mentor.js';
@@ -255,7 +232,6 @@
     let completing = false;
     let shellApi = null;
     let syncingGender = false;
-    let samplesToRecordRemaining = 0;
 
     const aria = new AriaMentorController({
       mountSelector: '#ariaMentorPanel',
@@ -266,16 +242,6 @@
     });
     aria.render();
     mountSiteAssistant();
-
-    function updateTrainerBadge() {
-      const target = getSignVariant(curriculumList[currentIdx] || curriculumList[0], currentLang);
-      const total = getCustomSampleCount();
-      const forTarget = getCustomSampleCount(target?.word);
-      const el = document.getElementById('trainerSampleStatus');
-      if (el) {
-        el.textContent = `Custom samples saved: ${total} total (${forTarget} for "${target?.word || ''}")`;
-      }
-    }
 
     function setMentorMotionState(state) {
       aria.setState?.(state);
@@ -398,7 +364,6 @@
       document.getElementById('masteryBar').style.width = `${pct}%`;
 
       aria.setPose(item.word, item.pose, currentLang);
-      updateTrainerBadge();
     }
 
     function advanceAlongTrack() {
@@ -518,15 +483,6 @@
             document.getElementById('handsDetectedBadge').textContent =
               allHands.length === 2 ? '2 Hands Tracked' : allHands.length === 1 ? '1 Hand Tracked' : 'No Hand';
 
-            if (samplesToRecordRemaining > 0 && hasHands) {
-              recordCustomSignSample(target.word, allHands, target.classifierKey);
-              samplesToRecordRemaining -= 1;
-              updateTrainerBadge();
-              if (samplesToRecordRemaining === 0) {
-                showToast(`Trained 15 custom samples for "${target.word}"!`, 'success');
-              }
-            }
-
             const cls = classifyLandmarks(allHands, mpGest, target);
             const activeLabel = cls.displayLabel;
             const activeConf = cls.confidence || 0;
@@ -559,7 +515,7 @@
               : 'Show Hand in Frame';
             document.getElementById('matchStatusText').textContent = cls.coachTip || 'Match Hold Progress';
 
-            if (matchesTarget && !completing && samplesToRecordRemaining === 0) {
+            if (matchesTarget && !completing) {
               if (!holdStart) holdStart = now;
               const progress = Math.min(1, (now - holdStart) / 1200);
               document.getElementById('confidenceText').textContent = `${Math.round(activeConf * 100)}% • ${Math.round(progress * 100)}%`;
@@ -582,7 +538,6 @@
 
     function stopCamera() {
       camActive = false;
-      samplesToRecordRemaining = 0;
       if (rafId) cancelAnimationFrame(rafId);
       const video = document.getElementById('webcamEl');
       if (video.srcObject) {
@@ -594,31 +549,6 @@
       document.getElementById('camBottomHud').classList.add('hidden');
       document.getElementById('camIdleOverlay').classList.remove('hidden');
     }
-
-    document.getElementById('recordSamplesBtn')?.addEventListener('click', () => {
-      if (!camActive) {
-        showToast('Enable Live Webcam first to record custom sign samples.', 'info');
-        return;
-      }
-      const target = getSignVariant(curriculumList[currentIdx] || curriculumList[0], currentLang);
-      samplesToRecordRemaining = 15;
-      showToast(`Hold "${target.word}" steady — recording 15 samples...`, 'info');
-    });
-
-    document.getElementById('exportDatasetBtn')?.addEventListener('click', () => {
-      if (getCustomSampleCount() === 0) {
-        showToast('Record at least one custom sign before exporting.', 'info');
-        return;
-      }
-      exportCustomDatasetJSON();
-      showToast('Exported custom ISL landmark dataset JSON!', 'success');
-    });
-
-    document.getElementById('clearDatasetBtn')?.addEventListener('click', () => {
-      clearCustomSignSamples();
-      updateTrainerBadge();
-      showToast('Cleared all custom recorded samples.', 'info');
-    });
 
     document.getElementById('modeInteractiveBtn').addEventListener('click', () => {
       document.getElementById('modeInteractiveBtn').className = ACTIVE_MODE_BTN_CLS;
