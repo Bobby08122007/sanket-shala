@@ -124,9 +124,9 @@
             <video id="webcamEl" autoplay playsinline webkit-playsinline="true" muted class="w-full h-full object-cover mirror-view hidden"></video>
             <canvas id="skeletonCanvas" class="absolute inset-0 w-full h-full pointer-events-none mirror-view"></canvas>
 
-            <div id="camIdleOverlay" class="relative z-10 w-full max-w-md mx-auto text-center px-3 py-2 flex flex-col items-center justify-center" style="position:relative; inset:auto; left:auto; right:auto; width:100%; max-width:28rem; margin:0 auto; text-align:center;">
+            <div id="camIdleOverlay" class="relative z-10 flex flex-col items-center justify-center text-center px-4 py-3">
               <p id="camStatusText" class="text-sm sm:text-base font-semibold text-white mb-1.5" style="color:#FFFFFF !important;">ISL Landmark Classifier Ready</p>
-              <p class="text-xs text-white/85 mb-4 leading-relaxed" style="color:rgba(255,255,255,0.85) !important;">Show your hand clearly and hold the matching ISL sign steady for 1.2s to earn XP.</p>
+              <p class="text-xs text-white/85 mb-4 leading-relaxed max-w-xs" style="color:rgba(255,255,255,0.85) !important;">Show your hand clearly and hold the matching ISL sign steady for 1.2s to earn XP.</p>
               <button id="startCamBtn" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#3B185F] to-[#A12568] hover:opacity-95 hover:-translate-y-0.5 text-white font-semibold text-xs sm:text-sm shadow-md min-h-[44px] transition cursor-pointer whitespace-nowrap">
                 Enable Live Webcam
               </button>

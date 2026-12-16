@@ -166,15 +166,35 @@ textarea:focus {
   .landmark-stage,
   [data-landmark-camera] {
     width: 100% !important;
-    min-height: 290px !important;
-    height: 48dvh !important;
-    max-height: 440px !important;
+    min-height: 310px !important;
+    height: auto !important;
+    min-height: 50dvh !important;
+    max-height: 460px !important;
     position: relative !important;
     overflow: hidden !important;
     display: flex !important;
+    flex-direction: column !important;
     align-items: center !important;
     justify-content: center !important;
     border-radius: 1rem !important;
+  }
+
+  #camIdleOverlay {
+    position: relative !important;
+    inset: auto !important;
+    left: auto !important;
+    right: auto !important;
+    top: auto !important;
+    bottom: auto !important;
+    transform: none !important;
+    width: 100% !important;
+    max-width: 22rem !important;
+    margin: 0 auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
   }
 
   #cameraStage video,
