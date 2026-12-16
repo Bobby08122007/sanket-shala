@@ -141,13 +141,19 @@ export function extractFeatureVector(allHands) {
 }
 
 /* ============================================================================
- * IN-BROWSER CUSTOM ISL MODEL TRAINER (k-NN with LocalStorage Persistence)
+ * IN-BROWSER CUSTOM ISL MODEL TRAINER (k-NN with LocalStorage + JSON Seed)
  * ============================================================================ */
 let customSamples = [];
 try {
   const saved = localStorage.getItem(CUSTOM_DATASET_KEY);
   if (saved) customSamples = JSON.parse(saved);
 } catch {}
+
+function persistCustomSamples() {
+  try {
+    localStorage.setItem(CUSTOM_DATASET_KEY, JSON.stringify(customSamples));
+  } catch {}
+}
 
 export function getCustomSampleCount(label = null) {
   if (!label) return customSamples.length;
@@ -165,9 +171,7 @@ export function recordCustomSignSample(label, allHands, classifierKey = null) {
     handCount: hands.length,
     vec
   });
-  try {
-    localStorage.setItem(CUSTOM_DATASET_KEY, JSON.stringify(customSamples));
-  } catch {}
+  persistCustomSamples();
   return true;
 }
 
@@ -184,6 +188,31 @@ export function exportCustomDatasetJSON() {
   a.download = 'isl_custom_trained_dataset.json';
   a.click();
   URL.revokeObjectURL(url);
+}
+
+export function importDatasetJSON(jsonText) {
+  const parsed = JSON.parse(jsonText);
+  const items = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.samples) ? parsed.samples : [];
+  const valid = items.filter(
+    (s) => s && typeof s.label === 'string' && Array.isArray(s.vec) && s.vec.length === 128 && typeof s.handCount === 'number'
+  );
+  customSamples = valid;
+  persistCustomSamples();
+  return customSamples.length;
+}
+
+export async function seedDatasetFromUrl(url = './assets/isl-dataset.json', { overwrite = false } = {}) {
+  if (!overwrite && customSamples.length > 0) {
+    return customSamples.length;
+  }
+  try {
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) return customSamples.length;
+    const text = await res.text();
+    return importDatasetJSON(text);
+  } catch {
+    return customSamples.length;
+  }
 }
 
 function classifyWithCustomKNN(allHands) {
@@ -261,7 +290,6 @@ function classifySingleHand(landmarks, mediaPipeGesture = null) {
   if (!f.indexUp && !f.middleUp && !f.ringUp && f.pinkyUp && !f.thumbOut) return { key: 'PINKY_UP', confidence: 0.9 };
   if (f.indexUp && f.middleUp && f.ringUp && !f.pinkyUp) return { key: 'THREE_W', confidence: 0.88 };
 
-  // Flat or open 4/5-finger palm: check wave (HELLO) first before forward sweep (THANK YOU)
   if (f.indexUp && f.middleUp && f.ringUp && f.pinkyUp) {
     if (detectWaveMotion()) return { key: 'OPEN_PALM', confidence: 0.96, isWaving: true };
     if (detectCircularMotion()) return { key: 'PLEASE', confidence: 0.91 };
@@ -347,7 +375,6 @@ export function classifyLandmarks(landmarksOrHands, mediaPipeGesture = null, tar
     return { key: 'NONE', displayLabel: ISL_DISPLAY_NAMES.NONE, confidence: 0, handCount: 0, hands: [], coachTip: 'Show your hand in frame.' };
   }
 
-  // 1. Check Custom Trained ISL Model first
   const customHit = classifyWithCustomKNN(hands);
   if (customHit && customHit.confidence >= 0.78) {
     const out = { ...customHit, handCount: hands.length, hands: [] };
@@ -355,7 +382,6 @@ export function classifyLandmarks(landmarksOrHands, mediaPipeGesture = null, tar
     return out;
   }
 
-  // 2. Geometric + Trajectory + MediaPipe Classification
   const handResults = hands.map((lm, idx) => ({
     index: idx,
     ...classifySingleHand(lm, idx === 0 ? mediaPipeGesture : null)

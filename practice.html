@@ -158,6 +158,32 @@
               </div>
             </div>
           </div>
+
+          <!-- Developer-Only Trainer Toolbar (Shown only when ?train=1 is in URL) -->
+          <div id="trainerToolbar" class="hidden glass-subcard rounded-2xl p-3.5 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p class="text-xs font-bold text-[#3B185F]">ISL Landmark Calibration Studio (?train=1)</p>
+                <p id="trainerSampleStatus" class="text-[11px] text-[#645375]">Samples saved: 0 total</p>
+              </div>
+              <span id="recordProgressBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#3B185F] text-white">Ready</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="recordSamplesBtn" type="button" class="px-3 py-2 rounded-xl bg-gradient-to-r from-[#3B185F] to-[#A12568] hover:opacity-95 text-white font-bold text-xs min-h-[38px] transition cursor-pointer">
+                ● Record 20 Samples
+              </button>
+              <button id="exportDatasetBtn" type="button" class="px-3 py-2 rounded-xl bg-[#EDE4F5] hover:bg-[#E0D0EE] border border-[#3B185F]/20 text-[#3B185F] font-bold text-xs min-h-[38px] transition cursor-pointer">
+                ⬇ Export JSON
+              </button>
+              <button id="importDatasetBtn" type="button" class="px-3 py-2 rounded-xl bg-[#EDE4F5] hover:bg-[#E0D0EE] border border-[#3B185F]/20 text-[#3B185F] font-bold text-xs min-h-[38px] transition cursor-pointer">
+                ⬆ Import JSON
+              </button>
+              <button id="clearDatasetBtn" type="button" class="px-3 py-2 rounded-xl bg-white hover:bg-[#FAF7FC] border border-[#3B185F]/20 text-[#A12568] font-bold text-xs min-h-[38px] transition cursor-pointer">
+                Clear
+              </button>
+              <input id="importDatasetInput" type="file" accept="application/json,.json" class="hidden" />
+            </div>
+          </div>
         </div>
 
         <!-- Mastery Footer -->
@@ -196,7 +222,13 @@
     import { renderSignVisual } from './js/hand-renderer.js';
     import {
       classifyLandmarks,
-      drawHandSkeleton
+      drawHandSkeleton,
+      recordCustomSignSample,
+      getCustomSampleCount,
+      clearCustomSignSamples,
+      exportCustomDatasetJSON,
+      importDatasetJSON,
+      seedDatasetFromUrl
     } from './js/landmark-classifier.js';
     import { awardXpAndSave, saveProfile } from './js/supabase-client.js';
     import { AriaMentorController } from './js/aria-mentor.js';
@@ -215,11 +247,13 @@
     const curriculumList = Array.isArray(LEARNING_TRACK) && LEARNING_TRACK.length ? LEARNING_TRACK : FULL_CURRICULUM;
     const validTrackIds = new Set(curriculumList.map((item) => String(item.id || '').trim().toLowerCase()));
 
+    const urlParams = new URLSearchParams(window.location.search);
+    const isTrainingMode = urlParams.get('train') === '1';
+
     let userProfile = { xp: 0, streak: 1, preferred_language: 'ISL', mastered_isl: [], completed_items: [], sentence_history: [] };
     let isCloudSync = false;
     const currentLang = 'ISL';
 
-    const urlParams = new URLSearchParams(window.location.search);
     const requestedSignId = urlParams.get('sign') || localStorage.getItem(LAST_SIGN_STORAGE_KEY);
     let currentIdx = Math.max(0, curriculumList.findIndex((item) => item.id === requestedSignId));
 
@@ -232,6 +266,11 @@
     let completing = false;
     let shellApi = null;
     let syncingGender = false;
+    let samplesToRecordRemaining = 0;
+
+    if (isTrainingMode) {
+      document.getElementById('trainerToolbar')?.classList.remove('hidden');
+    }
 
     const aria = new AriaMentorController({
       mountSelector: '#ariaMentorPanel',
@@ -242,6 +281,23 @@
     });
     aria.render();
     mountSiteAssistant();
+
+    function updateTrainerBadge() {
+      if (!isTrainingMode) return;
+      const target = getSignVariant(curriculumList[currentIdx] || curriculumList[0], currentLang);
+      const total = getCustomSampleCount();
+      const forTarget = getCustomSampleCount(target?.word);
+      const statusEl = document.getElementById('trainerSampleStatus');
+      const progEl = document.getElementById('recordProgressBadge');
+      if (statusEl) {
+        statusEl.textContent = `Samples saved: ${total} total • ${forTarget} for "${target?.word || ''}"`;
+      }
+      if (progEl) {
+        progEl.textContent = samplesToRecordRemaining > 0
+          ? `Recording... ${20 - samplesToRecordRemaining}/20`
+          : 'Ready';
+      }
+    }
 
     function setMentorMotionState(state) {
       aria.setState?.(state);
@@ -364,6 +420,7 @@
       document.getElementById('masteryBar').style.width = `${pct}%`;
 
       aria.setPose(item.word, item.pose, currentLang);
+      updateTrainerBadge();
     }
 
     function advanceAlongTrack() {
@@ -456,6 +513,7 @@
         camActive = true;
         lastDetectTs = 0;
         setMentorMotionState('listen');
+        document.getElementById('camStatusText').textContent = '';
         document.getElementById('camIdleOverlay').classList.add('hidden');
         video.classList.remove('hidden');
         document.getElementById('camTopHud').classList.remove('hidden');
@@ -482,6 +540,15 @@
             drawHandSkeleton(ctx, allHands, canvas.width, canvas.height);
             document.getElementById('handsDetectedBadge').textContent =
               allHands.length === 2 ? '2 Hands Tracked' : allHands.length === 1 ? '1 Hand Tracked' : 'No Hand';
+
+            if (isTrainingMode && samplesToRecordRemaining > 0 && hasHands) {
+              recordCustomSignSample(target.word, allHands, target.classifierKey);
+              samplesToRecordRemaining -= 1;
+              updateTrainerBadge();
+              if (samplesToRecordRemaining === 0) {
+                showToast(`Recorded 20 samples for "${target.word}"!`, 'success');
+              }
+            }
 
             const cls = classifyLandmarks(allHands, mpGest, target);
             const activeLabel = cls.displayLabel;
@@ -515,7 +582,7 @@
               : 'Show Hand in Frame';
             document.getElementById('matchStatusText').textContent = cls.coachTip || 'Match Hold Progress';
 
-            if (matchesTarget && !completing) {
+            if (matchesTarget && !completing && samplesToRecordRemaining === 0) {
               if (!holdStart) holdStart = now;
               const progress = Math.min(1, (now - holdStart) / 1200);
               document.getElementById('confidenceText').textContent = `${Math.round(activeConf * 100)}% • ${Math.round(progress * 100)}%`;
@@ -538,6 +605,8 @@
 
     function stopCamera() {
       camActive = false;
+      samplesToRecordRemaining = 0;
+      updateTrainerBadge();
       if (rafId) cancelAnimationFrame(rafId);
       const video = document.getElementById('webcamEl');
       if (video.srcObject) {
@@ -547,8 +616,54 @@
       video.classList.add('hidden');
       document.getElementById('camTopHud').classList.add('hidden');
       document.getElementById('camBottomHud').classList.add('hidden');
+      document.getElementById('camStatusText').textContent = 'ISL Landmark Classifier Ready';
       document.getElementById('camIdleOverlay').classList.remove('hidden');
     }
+
+    document.getElementById('recordSamplesBtn')?.addEventListener('click', () => {
+      if (!camActive) {
+        showToast('Enable Live Webcam first to record sign samples.', 'info');
+        return;
+      }
+      const target = getSignVariant(curriculumList[currentIdx] || curriculumList[0], currentLang);
+      samplesToRecordRemaining = 20;
+      updateTrainerBadge();
+      showToast(`Hold "${target.word}" — recording 20 samples...`, 'info');
+    });
+
+    document.getElementById('exportDatasetBtn')?.addEventListener('click', () => {
+      if (getCustomSampleCount() === 0) {
+        showToast('Record at least one sign sample before exporting.', 'info');
+        return;
+      }
+      exportCustomDatasetJSON();
+      showToast('Exported ISL landmark dataset JSON!', 'success');
+    });
+
+    document.getElementById('importDatasetBtn')?.addEventListener('click', () => {
+      document.getElementById('importDatasetInput')?.click();
+    });
+
+    document.getElementById('importDatasetInput')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const count = importDatasetJSON(text);
+        updateTrainerBadge();
+        showToast(`Imported ${count} valid landmark samples!`, 'success');
+      } catch {
+        showToast('Could not import JSON file.', 'error');
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    document.getElementById('clearDatasetBtn')?.addEventListener('click', () => {
+      clearCustomSignSamples();
+      updateTrainerBadge();
+      showToast('Cleared recorded samples.', 'info');
+    });
 
     document.getElementById('modeInteractiveBtn').addEventListener('click', () => {
       document.getElementById('modeInteractiveBtn').className = ACTIVE_MODE_BTN_CLS;
@@ -595,6 +710,7 @@
       renderPracticeView();
     }
 
+    await seedDatasetFromUrl('./assets/isl-dataset.json');
     renderPracticeView();
     shellApi = await initPageShell({ activePage: 'practice.html', onProfileLoaded: (data) => applyLoadedProfile(data) });
     if (shellApi) applyLoadedProfile(shellApi);
