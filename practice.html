@@ -23,7 +23,7 @@
       }
     };
   </script>
-  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/main.css?v=20261220" />
   <script type="importmap">
   {
     "imports": {
@@ -142,7 +142,7 @@
         <div id="cameraPanel" class="hidden space-y-3">
           <div id="cameraAlert" class="hidden rounded-2xl p-4 bg-[#A12568] text-xs text-white font-medium"></div>
           <div id="cameraStage" class="relative w-full min-h-[340px] sm:min-h-0 sm:aspect-video rounded-2xl overflow-hidden bg-[#1F122B] border border-[#3B185F]/30 flex items-center justify-center">
-            <video id="webcamEl" autoplay playsinline webkit-playsinline="true" muted class="absolute inset-0 w-full h-full object-cover mirror-view hidden"></video>
+            <video id="webcamEl" playsinline webkit-playsinline="true" muted class="absolute inset-0 w-full h-full object-cover mirror-view hidden"></video>
             <canvas id="skeletonCanvas" class="absolute inset-0 w-full h-full object-cover pointer-events-none mirror-view"></canvas>
 
             <div id="camIdleOverlay" class="relative z-10 flex flex-col items-center justify-center text-center px-6 py-4">
@@ -403,6 +403,7 @@
     let poseLandmarker = null;
     let faceLandmarker = null;
     let camActive = false;
+    let camStarting = false;
     let facingMode = 'user';
     let rafId = null;
     let lastVideoTime = -1;
@@ -699,22 +700,37 @@
     }
 
     async function startCamera() {
+      if (camStarting) return;
+      camStarting = true;
       const alertBox = document.getElementById('cameraAlert');
+      const startBtn = document.getElementById('startCamBtn');
+      const flipBtn = document.getElementById('flipCamBtn');
+      const idleOverlay = document.getElementById('camIdleOverlay');
+      const statusText = document.getElementById('camStatusText');
+      const video = document.getElementById('webcamEl');
+      const canvas = document.getElementById('skeletonCanvas');
+
       if (!navigator.mediaDevices?.getUserMedia) {
+        camStarting = false;
         alertBox.textContent = 'Webcam API requires HTTPS or http://localhost. Run "npx serve ." or open your live HTTPS link.';
         alertBox.classList.remove('hidden');
         return;
       }
       alertBox.classList.add('hidden');
+      if (startBtn) {
+        startBtn.disabled = true;
+        startBtn.textContent = 'Starting Camera...';
+      }
+      if (flipBtn) flipBtn.disabled = true;
+
       try {
         if (!recognizer) {
-          document.getElementById('camStatusText').textContent = 'Loading Two-Hand MediaPipe Landmark Model...';
+          if (statusText) statusText.textContent = 'Loading Two-Hand MediaPipe Landmark Model...';
           recognizer = await initMediaPipeRecognizer();
         }
 
-        const video = document.getElementById('webcamEl');
-        const canvas = document.getElementById('skeletonCanvas');
         if (video.srcObject) {
+          try { video.pause(); } catch {}
           video.srcObject.getTracks().forEach((t) => t.stop());
           video.srcObject = null;
         }
@@ -727,23 +743,43 @@
           },
           audio: false
         });
-        video.srcObject = stream;
-        await video.play();
 
         const shouldMirror = facingMode === 'user';
         video.classList.toggle('mirror-view', shouldMirror);
         canvas.classList.toggle('mirror-view', shouldMirror);
+
+        // Reveal video and force-hide idle overlay BEFORE play() so mobile browsers decode & render frames cleanly
+        if (statusText) statusText.textContent = '';
+        if (idleOverlay) {
+          idleOverlay.classList.add('hidden');
+          idleOverlay.style.setProperty('display', 'none', 'important');
+        }
+        video.classList.remove('hidden');
+        document.getElementById('camTopHud').classList.remove('hidden');
+        document.getElementById('camBottomHud').classList.remove('hidden');
+
+        video.srcObject = stream;
+        if (video.readyState < 1) {
+          await new Promise((resolve) => {
+            const done = () => {
+              video.removeEventListener('loadedmetadata', done);
+              resolve();
+            };
+            video.addEventListener('loadedmetadata', done, { once: true });
+            setTimeout(done, 1200);
+          });
+        }
+        try {
+          await video.play();
+        } catch (playErr) {
+          if (playErr?.name !== 'AbortError') throw playErr;
+        }
 
         camActive = true;
         lastDetectTs = 0;
         lastVideoTime = -1;
         resetClassifierSmoothing();
         setMentorMotionState('listen');
-        document.getElementById('camStatusText').textContent = '';
-        document.getElementById('camIdleOverlay').classList.add('hidden');
-        video.classList.remove('hidden');
-        document.getElementById('camTopHud').classList.remove('hidden');
-        document.getElementById('camBottomHud').classList.remove('hidden');
 
         const ctx = canvas.getContext('2d');
         const minFrameInterval = isMobileViewport ? 75 : 33;
@@ -894,19 +930,37 @@
         };
         rafId = requestAnimationFrame(tick);
       } catch (err) {
+        camActive = false;
+        video.classList.add('hidden');
+        document.getElementById('camTopHud').classList.add('hidden');
+        document.getElementById('camBottomHud').classList.add('hidden');
+        if (statusText) statusText.textContent = 'ISL Landmark Classifier Ready';
+        if (idleOverlay) {
+          idleOverlay.style.removeProperty('display');
+          idleOverlay.classList.remove('hidden');
+        }
         alertBox.textContent = `Camera error: ${err.message || 'Permission denied'}. Use Interactive Trainer or allow camera access.`;
         alertBox.classList.remove('hidden');
+      } finally {
+        camStarting = false;
+        if (startBtn) {
+          startBtn.disabled = false;
+          startBtn.textContent = 'Enable Live Webcam';
+        }
+        if (flipBtn) flipBtn.disabled = false;
       }
     }
 
     function stopCamera() {
       camActive = false;
+      camStarting = false;
       burstCapture = null;
       mocapCapture = null;
       resetClassifierSmoothing();
       if (rafId) cancelAnimationFrame(rafId);
       const video = document.getElementById('webcamEl');
       if (video.srcObject) {
+        try { video.pause(); } catch {}
         video.srcObject.getTracks().forEach((t) => t.stop());
         video.srcObject = null;
       }
@@ -915,7 +969,16 @@
       document.getElementById('camBottomHud').classList.add('hidden');
       document.getElementById('cameraStage')?.classList.remove('cam-halo-tracking', 'cam-halo-holding', 'cam-halo-matched');
       document.getElementById('camStatusText').textContent = 'ISL Landmark Classifier Ready';
-      document.getElementById('camIdleOverlay').classList.remove('hidden');
+      const idleOverlay = document.getElementById('camIdleOverlay');
+      if (idleOverlay) {
+        idleOverlay.style.removeProperty('display');
+        idleOverlay.classList.remove('hidden');
+      }
+      const startBtn = document.getElementById('startCamBtn');
+      if (startBtn) {
+        startBtn.disabled = false;
+        startBtn.textContent = 'Enable Live Webcam';
+      }
       document.getElementById('recordProgressWrap')?.classList.add('hidden');
       document.getElementById('mocapProgressWrap')?.classList.add('hidden');
       const recBtn = document.getElementById('recordBurstBtn');
