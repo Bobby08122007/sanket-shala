@@ -12,6 +12,15 @@ export function initThemeFromStorage() {
     const saved = localStorage.getItem(THEME_STORAGE_KEY);
     document.documentElement.classList.toggle('dark-theme', saved === 'dark');
   } catch {}
+  try {
+    if (!document.querySelector('link[rel="icon"]')) {
+      const link = document.createElement('link');
+      link.rel = 'icon';
+      link.type = 'image/png';
+      link.href = './assets/logo.png';
+      document.head?.appendChild(link);
+    }
+  } catch {}
 }
 
 export function bindCardSpotlightEffect() {
@@ -244,10 +253,8 @@ export async function initPageShell({ activePage = 'practice.html', onLanguageCh
     headerEl.innerHTML = `
       <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
         <a href="practice.html" class="flex items-center gap-3 group min-w-0">
-          <div class="w-10 h-10 rounded-xl bg-white/15 border border-white/25 group-hover:border-white/50 flex items-center justify-center shrink-0 transition">
-            <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M7 11.5V14m0-2.5v-6a1.5 1.5 0 113 0m-3 6a1.5 1.5 0 00-3 0v2a7.5 7.5 0 0015 0v-5a1.5 1.5 0 00-3 0m-6-3V11m0-5.5v-1a1.5 1.5 0 013 0v1m0 0V11m0-5.5a1.5 1.5 0 013 0v3m0 0V11" />
-            </svg>
+          <div class="w-11 h-11 rounded-full bg-white p-0.5 border border-white/40 group-hover:scale-105 flex items-center justify-center shrink-0 overflow-hidden shadow-md transition">
+            <img src="./assets/logo.png" alt="Sanket Shala Logo" class="w-full h-full object-cover rounded-full" />
           </div>
           <div class="min-w-0">
             <div class="flex items-center gap-2">
