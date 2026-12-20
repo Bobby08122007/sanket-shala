@@ -412,10 +412,9 @@ textarea:focus {
   .landmark-stage,
   [data-landmark-camera] {
     width: 100% !important;
-    min-height: 310px !important;
-    height: auto !important;
-    min-height: 50dvh !important;
-    max-height: 460px !important;
+    min-height: 360px !important;
+    height: 52dvh !important;
+    max-height: 480px !important;
     position: relative !important;
     overflow: hidden !important;
     display: flex !important;
@@ -425,7 +424,13 @@ textarea:focus {
     border-radius: 1rem !important;
   }
 
-  #camIdleOverlay {
+  #camIdleOverlay.hidden,
+  #camTopHud.hidden,
+  #camBottomHud.hidden {
+    display: none !important;
+  }
+
+  #camIdleOverlay:not(.hidden) {
     position: relative !important;
     inset: auto !important;
     left: auto !important;
