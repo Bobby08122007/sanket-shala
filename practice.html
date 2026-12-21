@@ -73,7 +73,7 @@
             <span class="text-[#A12568] font-bold">→</span>
             <span><strong>2.</strong> Match Handshape</span>
             <span class="text-[#A12568] font-bold">→</span>
-            <span><strong>3.</strong> Hold 1.2s for XP</span>
+            <span><strong>3.</strong> Hold 1.4s for XP</span>
           </div>
           <button id="dismissOnboardingBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white/80 hover:bg-white text-[11px] font-bold text-[#3B185F] border border-[#3B185F]/20 cursor-pointer">
             Got it ✕
@@ -148,7 +148,7 @@
 
             <div id="camIdleOverlay" class="relative z-10 flex flex-col items-center justify-center text-center px-6 py-4">
               <p id="camStatusText" class="text-sm sm:text-base font-semibold text-white mb-1.5" style="color:#FFFFFF !important;">ISL Landmark Classifier Ready</p>
-              <p class="text-xs text-white/85 mb-4 leading-relaxed max-w-xs" style="color:rgba(255,255,255,0.85) !important;">Show your hand clearly and hold the matching ISL sign steady for 1.2s to earn XP.</p>
+              <p class="text-xs text-white/85 mb-4 leading-relaxed max-w-xs" style="color:rgba(255,255,255,0.85) !important;">Show your hand clearly and hold the matching ISL sign steady for 1.4s to earn XP.</p>
               <button id="startCamBtn" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#3B185F] to-[#A12568] hover:opacity-95 hover:-translate-y-0.5 text-white font-semibold text-xs sm:text-sm shadow-md min-h-[44px] transition cursor-pointer whitespace-nowrap">
                 Enable Live Webcam
               </button>
@@ -217,9 +217,9 @@
                     <option value="25" selected>25 Samples</option>
                     <option value="40">40 Samples</option>
                   </select>
-                  <span id="confThreshLabel" class="text-[11px] font-bold text-[#A12568] shrink-0">72%</span>
+                  <span id="confThreshLabel" class="text-[11px] font-bold text-[#A12568] shrink-0">78%</span>
                 </div>
-                <input id="confThreshSlider" type="range" min="0.55" max="0.90" step="0.01" value="0.72" class="w-full mt-2 accent-[#A12568]" />
+                <input id="confThreshSlider" type="range" min="0.55" max="0.90" step="0.01" value="0.78" class="w-full mt-2 accent-[#A12568]" />
               </div>
 
               <div class="rounded-xl bg-white p-3 border border-[#3B185F]/15">
@@ -913,7 +913,7 @@
             const stageEl = document.getElementById('cameraStage');
             if (matchesTarget && !completing && !burstCapture && !mocapCapture) {
               if (!holdStart) holdStart = now;
-              const progress = Math.min(1, (now - holdStart) / 1200);
+              const progress = Math.min(1, (now - holdStart) / 1400);
               document.getElementById('confidenceText').textContent = `${Math.round(activeConf * 100)}% • ${Math.round(progress * 100)}%`;
               document.getElementById('holdBar').style.width = `${progress * 100}%`;
               stageEl?.classList.remove('cam-halo-tracking', 'cam-halo-matched');
@@ -1036,7 +1036,7 @@
     });
 
     document.getElementById('confThreshSlider').addEventListener('input', (e) => {
-      confidenceThreshold = parseFloat(e.target.value) || 0.72;
+      confidenceThreshold = parseFloat(e.target.value) || 0.78;
       setClassifierTuning({ confidenceThreshold });
       document.getElementById('confThreshLabel').textContent = `${Math.round(confidenceThreshold * 100)}%`;
     });

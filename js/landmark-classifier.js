@@ -8,29 +8,42 @@ export const HAND_CONNECTIONS = [
   [0, 17]
 ];
 
-const CUSTOM_DATASET_KEY = 'sanket_shala_custom_isl_samples_v1';
+const CUSTOM_DATASET_KEY = 'sanket_shala_custom_isl_samples_v2';
 
 export const ISL_DISPLAY_NAMES = {
-  OPEN_PALM: 'HELLO',
+  OPEN_PALM: 'HELLO / 5 / B',
   THANK_YOU: 'THANK YOU',
   PLEASE: 'PLEASE',
   SORRY: 'SORRY',
-  CLOSED_FIST: 'A / YES',
+  CLOSED_FIST: 'S / YES',
+  A_FIST: 'A',
   THUMB_UP: 'GOOD / 10',
-  POINT_UP: '1 / YOU / G / X',
+  POINT_UP: '1 / D / ME',
+  G_POINT: 'G / Q',
+  X_HOOK: 'X',
   VICTORY_V: '2 / V / R',
+  U_CLOSE: 'U / H',
   THREE_W: '3 / W',
-  FOUR_UP: '4 / B',
+  FOUR_UP: '4',
   L_SHAPE: 'L / 8',
+  EIGHT_SIGN: '8',
+  SIX_SIGN: '6',
   OK_PINCH: 'OK / F / 9',
   PINCH_NO: 'NO / 7',
   PINKY_UP: 'I / 6',
-  C_SHAPE: 'C / O / 0',
-  I_LOVE_YOU: 'Y / I LOVE YOU',
+  C_SHAPE: 'C',
+  O_CIRCLE: 'O / 0',
+  Y_SHAPE: 'Y',
+  I_LOVE_YOU: 'I LOVE YOU / CALL',
+  EAT_FOOD: 'EAT / FOOD',
+  DRINK_CUP: 'DRINK',
+  HOW_ARE_YOU: 'HOW ARE YOU',
   TWO_HAND_NAMASTE: 'NAMASTE',
   TWO_HAND_SCHOOL: 'SCHOOL',
   TWO_HAND_FAMILY: 'FAMILY',
   TWO_HAND_HELP: 'HELP',
+  TWO_HAND_FRIEND: 'FRIEND',
+  TWO_HAND_HOME: 'HOME',
   TWO_HAND_POINT: 'FRIEND',
   TWO_HAND_OPEN: 'WELCOME',
   TWO_HAND_FIST: 'WORK',
@@ -50,9 +63,9 @@ export const TWO_HAND_CONFIG = {
 };
 
 const tuning = {
-  knnMaxDist: 3.6,
-  confidenceThreshold: 0.72,
-  smoothingWindow: 4
+  knnMaxDist: 1.55,
+  confidenceThreshold: 0.78,
+  smoothingWindow: 5
 };
 
 const wristTrail = [];
@@ -60,7 +73,7 @@ const recentPredictions = [];
 let latchedDynamic = { key: null, ts: 0 };
 
 export function setClassifierTuning(opts = {}) {
-  if (typeof opts.knnMaxDist === 'number' && opts.knnMaxDist >= 1.5 && opts.knnMaxDist <= 6.0) {
+  if (typeof opts.knnMaxDist === 'number' && opts.knnMaxDist >= 0.8 && opts.knnMaxDist <= 6.0) {
     tuning.knnMaxDist = opts.knnMaxDist;
   }
   if (typeof opts.confidenceThreshold === 'number' && opts.confidenceThreshold >= 0.4 && opts.confidenceThreshold <= 0.95) {
@@ -165,18 +178,28 @@ function updateWristTrail(lm) {
 }
 
 function detectWaveMotion() {
-  if (wristTrail.length < 5) return false;
+  if (wristTrail.length < 6) return false;
   const xs = wristTrail.map((p) => p.x);
-  return Math.max(...xs) - Math.min(...xs) > 0.04;
+  if (Math.max(...xs) - Math.min(...xs) <= 0.08) return false;
+  let dirChanges = 0;
+  let lastDir = 0;
+  for (let i = 1; i < wristTrail.length; i++) {
+    const dx = wristTrail[i].x - wristTrail[i - 1].x;
+    if (Math.abs(dx) < 0.006) continue;
+    const dir = dx > 0 ? 1 : -1;
+    if (lastDir && dir !== lastDir) dirChanges += 1;
+    lastDir = dir;
+  }
+  return dirChanges >= 1;
 }
 
 function detectForwardSweep() {
-  if (wristTrail.length < 5) return false;
+  if (wristTrail.length < 6) return false;
   const first = wristTrail[0];
   const last = wristTrail[wristTrail.length - 1];
-  const movedDownOrCloser = (last.y - first.y > 0.035) || (last.scale - first.scale > 0.02);
-  const startedUpper = first.y < 0.68;
-  const lowSideDrift = Math.abs(last.x - first.x) < 0.09;
+  const movedDownOrCloser = (last.y - first.y > 0.075) || (last.scale - first.scale > 0.045);
+  const startedUpper = first.y < 0.62;
+  const lowSideDrift = Math.abs(last.x - first.x) < 0.11;
   return startedUpper && movedDownOrCloser && lowSideDrift;
 }
 
@@ -187,7 +210,7 @@ function detectCircularMotion() {
   const spanX = Math.max(...xs) - Math.min(...xs);
   const spanY = Math.max(...ys) - Math.min(...ys);
   const netMove = dist2D(wristTrail[0], wristTrail[wristTrail.length - 1]);
-  return spanX > 0.03 && spanY > 0.03 && netMove < Math.max(spanX, spanY) * 0.85;
+  return spanX > 0.055 && spanY > 0.045 && netMove < Math.max(spanX, spanY) * 0.8;
 }
 
 export function extractFeatureVector(allHands, options = {}) {
@@ -353,7 +376,8 @@ function classifyWithTrainedKNN(hands) {
 
   const k = Math.min(5, scored.length);
   const topK = scored.slice(0, k);
-  if (!topK.length || topK[0].dist > tuning.knnMaxDist) {
+  const maxDist = hands.length === 2 ? Math.max(tuning.knnMaxDist, 2.15) : tuning.knnMaxDist;
+  if (!topK.length || topK[0].dist > maxDist) {
     return {
       matched: false,
       nearestDist: topK[0]?.dist ?? Infinity,
@@ -374,8 +398,20 @@ function classifyWithTrainedKNN(hands) {
   const bestLabel = sortedVotes[0][0];
   const bestItem = topK.find((s) => s.label === bestLabel) || topK[0];
   const voteRatio = sortedVotes[0][1] / totalWeight;
-  const distScore = Math.max(0.55, Math.min(0.99, 1 - bestItem.dist / (tuning.knnMaxDist + 0.9)));
-  const confidence = Math.max(0.72, Math.min(0.99, distScore * 0.72 + voteRatio * 0.28));
+  if (voteRatio < 0.6) {
+    return {
+      matched: false,
+      nearestDist: Number(bestItem.dist.toFixed(3)),
+      topCandidates: sortedVotes.slice(0, 3).map(([lbl, w]) => ({
+        label: lbl,
+        share: Math.round((w / totalWeight) * 100)
+      }))
+    };
+  }
+
+  const distDenom = hands.length === 2 ? maxDist + 0.95 : maxDist + 0.6;
+  const distScore = Math.max(0.25, Math.min(0.99, 1 - bestItem.dist / distDenom));
+  const confidence = Math.max(0.35, Math.min(0.99, distScore * 0.74 + voteRatio * 0.26));
 
   return {
     matched: true,
@@ -414,26 +450,76 @@ function getFingerStates(lm) {
     const pipDist = dist3D(wrist, lm[pipIdx]);
     const mcpDist = dist3D(wrist, lm[mcpIdx]);
     const straightCos = segmentCosine(lm[mcpIdx], lm[pipIdx], lm[tipIdx]);
-    const uprightCheck = lm[tipIdx].y < lm[pipIdx].y + 0.04;
     return (
-      tipDist > pipDist * 1.02 &&
-      tipDist > mcpDist * 1.06 &&
-      (straightCos > 0.3 || uprightCheck)
+      tipDist > pipDist * 1.1 &&
+      tipDist > mcpDist * 1.2 &&
+      straightCos > 0.62
     );
+  };
+
+  const isCurled = (tipIdx, pipIdx, mcpIdx) => {
+    if (isExtended(tipIdx, pipIdx, mcpIdx)) return false;
+    const tipDist = dist3D(wrist, lm[tipIdx]);
+    const pipDist = dist3D(wrist, lm[pipIdx]);
+    const straightCos = segmentCosine(lm[mcpIdx], lm[pipIdx], lm[tipIdx]);
+    return tipDist <= pipDist * 0.96 || straightCos < -0.05;
+  };
+
+  const isHalfBent = (tipIdx, pipIdx, mcpIdx) => {
+    if (isExtended(tipIdx, pipIdx, mcpIdx)) return false;
+    const tipDist = dist3D(wrist, lm[tipIdx]);
+    const pipDist = dist3D(wrist, lm[pipIdx]);
+    const straightCos = segmentCosine(lm[mcpIdx], lm[pipIdx], lm[tipIdx]);
+    return straightCos > -0.1 && tipDist > pipDist * 0.78;
   };
 
   const indexUp = isExtended(8, 6, 5);
   const middleUp = isExtended(12, 10, 9);
   const ringUp = isExtended(16, 14, 13);
   const pinkyUp = isExtended(20, 18, 17);
-  const thumbOut = dist3D(lm[4], lm[17]) / palmSize > 0.6 || dist3D(lm[4], lm[5]) / palmSize > 0.38;
+  const curled = {
+    index: isCurled(8, 6, 5),
+    middle: isCurled(12, 10, 9),
+    ring: isCurled(16, 14, 13),
+    pinky: isCurled(20, 18, 17)
+  };
+  const half = {
+    index: isHalfBent(8, 6, 5),
+    middle: isHalfBent(12, 10, 9),
+    ring: isHalfBent(16, 14, 13),
+    pinky: isHalfBent(20, 18, 17)
+  };
+  const halfCount = [half.index, half.middle, half.ring, half.pinky].filter(Boolean).length;
+  const thumbOut = dist3D(lm[4], lm[17]) / palmSize > 0.72 && dist3D(lm[4], lm[5]) / palmSize > 0.36;
+  const thumbAcross = !thumbOut && dist2D(lm[4], lm[9]) / palmSize < 0.62;
   const thumbUp =
-    dist3D(wrist, lm[4]) > dist3D(wrist, lm[2]) * 1.1 &&
-    lm[4].y < lm[3].y - 0.015 &&
-    lm[4].y < lm[5].y;
-  const pinchThumbIndex = dist3D(lm[4], lm[8]) / palmSize < 0.32;
+    dist3D(wrist, lm[4]) > dist3D(wrist, lm[2]) * 1.15 &&
+    lm[4].y < lm[3].y - 0.02 &&
+    lm[4].y < lm[5].y - 0.01;
+  const pinchThumbIndex = dist3D(lm[4], lm[8]) / palmSize < 0.3;
+  const pinchThumbMiddle = dist3D(lm[4], lm[12]) / palmSize < 0.3;
+  const indexMiddleGap = dist2D(lm[8], lm[12]) / palmSize;
+  const indexDx = (lm[8].x || 0) - (lm[5].x || 0);
+  const indexDy = (lm[8].y || 0) - (lm[5].y || 0);
 
-  return { indexUp, middleUp, ringUp, pinkyUp, thumbOut, thumbUp, pinchThumbIndex, palmSize };
+  return {
+    indexUp,
+    middleUp,
+    ringUp,
+    pinkyUp,
+    curled,
+    half,
+    halfCount,
+    thumbOut,
+    thumbAcross,
+    thumbUp,
+    pinchThumbIndex,
+    pinchThumbMiddle,
+    indexMiddleGap,
+    indexDx,
+    indexDy,
+    palmSize
+  };
 }
 
 function classifySingleHand(landmarks, mediaPipeGesture = null) {
@@ -444,12 +530,41 @@ function classifySingleHand(landmarks, mediaPipeGesture = null) {
   const nowTs = Date.now();
 
   if (f.pinchThumbIndex && f.middleUp && f.ringUp && f.pinkyUp) return { key: 'OK_PINCH', confidence: 0.93 };
-  if (f.pinchThumbIndex && !f.ringUp && !f.pinkyUp) return { key: 'PINCH_NO', confidence: 0.89 };
-  if (f.thumbOut && f.indexUp && !f.middleUp && !f.ringUp && f.pinkyUp) return { key: 'I_LOVE_YOU', confidence: 0.92 };
-  if (f.thumbOut && f.indexUp && !f.middleUp && !f.ringUp && !f.pinkyUp) return { key: 'L_SHAPE', confidence: 0.91 };
-  if (f.indexUp && !f.middleUp && !f.ringUp && !f.pinkyUp && !f.thumbOut) return { key: 'POINT_UP', confidence: 0.9 };
-  if (!f.indexUp && !f.middleUp && !f.ringUp && f.pinkyUp && !f.thumbOut) return { key: 'PINKY_UP', confidence: 0.9 };
-  if (f.indexUp && f.middleUp && f.ringUp && !f.pinkyUp) return { key: 'THREE_W', confidence: 0.88 };
+  if ((f.pinchThumbIndex || f.pinchThumbMiddle) && f.curled.ring && f.curled.pinky && !f.thumbOut) {
+    return { key: 'PINCH_NO', confidence: 0.89 };
+  }
+  if (f.thumbOut && f.indexUp && f.curled.middle && f.curled.ring && f.pinkyUp) {
+    return { key: 'I_LOVE_YOU', confidence: 0.92 };
+  }
+  if (f.thumbOut && f.curled.index && f.curled.middle && f.curled.ring && f.pinkyUp) {
+    return { key: 'Y_SHAPE', confidence: 0.9 };
+  }
+  if (f.thumbOut && f.indexUp && f.curled.middle && f.curled.ring && f.curled.pinky) {
+    return { key: 'L_SHAPE', confidence: 0.91 };
+  }
+  if (f.indexUp && f.curled.middle && f.curled.ring && f.curled.pinky) {
+    if (Math.abs(f.indexDx) > Math.abs(f.indexDy) * 1.1) {
+      return { key: 'G_POINT', confidence: 0.88 };
+    }
+    if (!f.thumbOut) return { key: 'POINT_UP', confidence: 0.9 };
+  }
+  if (
+    f.half.index &&
+    !f.indexUp &&
+    f.curled.middle &&
+    f.curled.ring &&
+    f.curled.pinky &&
+    !f.thumbOut &&
+    dist3D(landmarks[0], landmarks[8]) > dist3D(landmarks[0], landmarks[12]) * 1.22
+  ) {
+    return { key: 'X_HOOK', confidence: 0.86 };
+  }
+  if (f.curled.index && f.curled.middle && f.curled.ring && f.pinkyUp && !f.thumbOut) {
+    return { key: 'PINKY_UP', confidence: 0.9 };
+  }
+  if ((f.indexUp && f.middleUp && f.ringUp && !f.pinkyUp) || (f.thumbOut && f.indexUp && f.middleUp && f.curled.ring && f.curled.pinky)) {
+    return { key: 'THREE_W', confidence: 0.88 };
+  }
 
   if (f.indexUp && f.middleUp && f.ringUp && f.pinkyUp) {
     if (detectWaveMotion()) {
@@ -464,44 +579,59 @@ function classifySingleHand(landmarks, mediaPipeGesture = null) {
       latchedDynamic = { key: 'THANK_YOU', ts: nowTs };
       return { key: 'THANK_YOU', confidence: 0.93, isDynamic: true };
     }
-    if (nowTs - latchedDynamic.ts < 1700 && (latchedDynamic.key === 'THANK_YOU' || latchedDynamic.key === 'PLEASE')) {
+    if (nowTs - latchedDynamic.ts < 1550 && (latchedDynamic.key === 'THANK_YOU' || latchedDynamic.key === 'PLEASE')) {
       return { key: latchedDynamic.key, confidence: 0.92, isDynamic: true };
     }
     if (f.thumbOut) return { key: 'OPEN_PALM', confidence: 0.92 };
     return { key: 'FOUR_UP', confidence: 0.89 };
   }
 
-  if (f.indexUp && f.middleUp && !f.ringUp && !f.pinkyUp) return { key: 'VICTORY_V', confidence: 0.89 };
-  if (!f.indexUp && !f.middleUp && !f.ringUp && !f.pinkyUp && f.thumbUp) return { key: 'THUMB_UP', confidence: 0.89 };
+  if (f.indexUp && f.middleUp && f.curled.ring && f.curled.pinky) {
+    if (f.indexMiddleGap < 0.24) return { key: 'U_CLOSE', confidence: 0.89 };
+    return { key: 'VICTORY_V', confidence: 0.89 };
+  }
+  if (f.curled.index && f.curled.middle && f.curled.ring && f.curled.pinky && f.thumbUp) {
+    return { key: 'THUMB_UP', confidence: 0.9 };
+  }
 
-  if (!f.indexUp && !f.middleUp && !f.ringUp && !f.pinkyUp && !f.thumbUp) {
+  if (f.curled.index && f.curled.middle && f.curled.ring && f.curled.pinky && !f.thumbUp) {
     if (detectCircularMotion()) {
       latchedDynamic = { key: 'SORRY', ts: nowTs };
       return { key: 'SORRY', confidence: 0.9, isDynamic: true };
     }
-    if (nowTs - latchedDynamic.ts < 1700 && latchedDynamic.key === 'SORRY') {
+    if (nowTs - latchedDynamic.ts < 1550 && latchedDynamic.key === 'SORRY') {
       return { key: 'SORRY', confidence: 0.9, isDynamic: true };
     }
-    return { key: 'CLOSED_FIST', confidence: 0.87 };
+    if (!f.thumbAcross && dist2D(landmarks[4], landmarks[6]) > f.palmSize * 0.28) {
+      return { key: 'A_FIST', confidence: 0.88 };
+    }
+    return { key: 'CLOSED_FIST', confidence: 0.88 };
   }
 
   const avgTipDist = (dist2D(landmarks[8], landmarks[4]) + dist2D(landmarks[12], landmarks[4])) / (2 * f.palmSize);
-  if (avgTipDist > 0.45 && avgTipDist < 1.15) return { key: 'C_SHAPE', confidence: 0.83 };
+  const ringPinchGap = dist2D(landmarks[16], landmarks[4]) / f.palmSize;
+  if (avgTipDist <= 0.34 && (f.curled.ring || f.curled.pinky || ringPinchGap < 0.45)) {
+    return { key: 'O_CIRCLE', confidence: 0.87 };
+  }
+  if (avgTipDist > 0.36 && avgTipDist < 0.88 && !f.indexUp && !f.middleUp && !f.ringUp && !f.pinkyUp && f.halfCount >= 3) {
+    return { key: 'C_SHAPE', confidence: 0.84 };
+  }
 
-  if (mediaPipeGesture && mediaPipeGesture.score >= 0.72) {
+  if (mediaPipeGesture && mediaPipeGesture.score >= 0.86 && f.halfCount <= 1) {
     const map = {
-      Open_Palm: 'OPEN_PALM',
-      Closed_Fist: 'CLOSED_FIST',
-      Thumb_Up: 'THUMB_UP',
-      Pointing_Up: 'POINT_UP',
-      Victory: 'VICTORY_V',
-      ILoveYou: 'I_LOVE_YOU'
+      Open_Palm: f.indexUp && f.middleUp && f.ringUp ? 'OPEN_PALM' : null,
+      Closed_Fist: f.curled.index && f.curled.middle && f.curled.ring ? 'CLOSED_FIST' : null,
+      Thumb_Up: f.thumbUp && f.curled.index && f.curled.middle ? 'THUMB_UP' : null,
+      Pointing_Up: f.indexUp && f.curled.middle && f.curled.ring ? 'POINT_UP' : null,
+      Victory: f.indexUp && f.middleUp && f.curled.ring ? 'VICTORY_V' : null,
+      ILoveYou: f.thumbOut && f.indexUp && f.pinkyUp ? 'I_LOVE_YOU' : null
     };
-    if (map[mediaPipeGesture.categoryName]) {
-      return { key: map[mediaPipeGesture.categoryName], confidence: mediaPipeGesture.score };
+    const mapped = map[mediaPipeGesture.categoryName];
+    if (mapped) {
+      return { key: mapped, confidence: mediaPipeGesture.score };
     }
   }
-  return { key: 'UNKNOWN', confidence: 0.4 };
+  return { key: 'UNKNOWN', confidence: 0.35 };
 }
 
 function isFlatOrOpenHand(h) {
@@ -525,8 +655,8 @@ function classifyTwoHands(lm1, lm2, h1, h2) {
     return { key: 'TWO_HAND_SCHOOL', confidence: Math.max(avgConf, 0.9), spatial };
   }
   if (
-    ['C_SHAPE', 'L_SHAPE', 'CLOSED_FIST', 'OPEN_PALM', 'FOUR_UP'].includes(h1.key) &&
-    ['C_SHAPE', 'L_SHAPE', 'CLOSED_FIST', 'OPEN_PALM', 'FOUR_UP'].includes(h2.key) &&
+    ['C_SHAPE', 'O_CIRCLE', 'OK_PINCH'].includes(h1.key) &&
+    ['C_SHAPE', 'O_CIRCLE', 'OK_PINCH'].includes(h2.key) &&
     normalizedPalmGap >= C.familyMinPalmGap &&
     normalizedPalmGap <= C.familyMaxPalmGap
   ) {
@@ -541,26 +671,32 @@ function classifyTwoHands(lm1, lm2, h1, h2) {
   if (isFlatOrOpenHand(h1) && isFlatOrOpenHand(h2)) {
     return { key: 'TWO_HAND_OPEN', confidence: Math.max(avgConf, 0.9), spatial };
   }
-  if (h1.key === 'CLOSED_FIST' && h2.key === 'CLOSED_FIST') {
+  if ((h1.key === 'CLOSED_FIST' || h1.key === 'A_FIST') && (h2.key === 'CLOSED_FIST' || h2.key === 'A_FIST')) {
     return { key: 'TWO_HAND_FIST', confidence: Math.max(avgConf, 0.88), spatial };
   }
 
-  return { key: `TWO_HAND_${h1.key}_${h2.key}`, confidence: avgConf, spatial };
+  return { key: 'UNKNOWN', confidence: 0.4, spatial };
 }
 
 export function matchesTargetGesture(cls, targetSign) {
   if (!targetSign || !cls || cls.key === 'NONE' || cls.key === 'UNKNOWN') return false;
   const targetWord = String(targetSign.word || '').toUpperCase().trim();
+  const targetShort = String(targetSign.shortLabel || '').toUpperCase().trim();
   const targetId = String(targetSign.id || '').toUpperCase().trim();
   const targetKey = String(targetSign.classifierKey || '').trim();
   const clsLabel = String(cls.displayLabel || '').toUpperCase().trim();
 
+  if (targetKey.startsWith('TWO_HAND_') && typeof cls.handCount === 'number' && cls.handCount < 2) {
+    return false;
+  }
+
   return (
     clsLabel === targetWord ||
+    (targetShort && clsLabel === targetShort) ||
     (targetId && clsLabel === targetId) ||
     (targetKey && (cls.key === targetKey || clsLabel === targetKey)) ||
     (Array.isArray(targetSign.aliases) && targetSign.aliases.includes(cls.key)) ||
-    (targetSign.id === 'w_hello' && (cls.key === 'OPEN_PALM' || cls.key === 'FOUR_UP'))
+    (targetSign.id === 'w_hello' && cls.key === 'OPEN_PALM')
   );
 }
 

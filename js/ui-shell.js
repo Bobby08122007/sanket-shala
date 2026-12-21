@@ -37,46 +37,49 @@ export function bindCardSpotlightEffect() {
 
 export function launchCelebrationConfetti() {
   if (typeof window === 'undefined' || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
-  const canvas = document.createElement('canvas');
-  canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9999;';
-  canvas.width = window.innerWidth;
-  canvas.height = window.innerHeight;
-  document.body.appendChild(canvas);
+  document.getElementById('sanketConfettiLayer')?.remove();
 
-  const ctx = canvas.getContext('2d');
+  const wrap = document.createElement('div');
+  wrap.id = 'sanketConfettiLayer';
+  wrap.setAttribute('aria-hidden', 'true');
+  wrap.style.cssText = 'position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:9999;contain:layout style paint;';
+
   const colors = ['#3B185F', '#A12568', '#F472B6', '#FBBF24', '#34D399', '#C084FC'];
-  const particles = Array.from({ length: 48 }, () => ({
-    x: canvas.width * (0.25 + Math.random() * 0.5),
-    y: canvas.height * 0.55,
-    vx: (Math.random() - 0.5) * 11,
-    vy: -6 - Math.random() * 9,
-    size: 5 + Math.random() * 5,
-    rot: Math.random() * Math.PI * 2,
-    vrot: (Math.random() - 0.5) * 0.25,
-    color: colors[Math.floor(Math.random() * colors.length)]
-  }));
+  const count = 16;
+  const durationMs = 820;
 
-  let frame = 0;
-  const step = () => {
-    frame += 1;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    for (const p of particles) {
-      p.x += p.vx;
-      p.y += p.vy;
-      p.vy += 0.34;
-      p.rot += p.vrot;
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.rot);
-      ctx.globalAlpha = Math.max(0, 1 - frame / 68);
-      ctx.fillStyle = p.color;
-      ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
-      ctx.restore();
+  for (let i = 0; i < count; i += 1) {
+    const piece = document.createElement('span');
+    const size = 6 + (i % 3) * 2;
+    const startX = 32 + Math.random() * 36;
+    const startY = 48 + (Math.random() - 0.5) * 10;
+    const dx = (Math.random() - 0.5) * 220;
+    const peakY = -90 - Math.random() * 110;
+    const endY = 90 + Math.random() * 90;
+    const spin = (Math.random() - 0.5) * 320;
+    piece.style.cssText = `position:fixed;left:${startX}vw;top:${startY}vh;width:${size}px;height:${Math.round(size * 0.65)}px;border-radius:2px;background:${colors[i % colors.length]};will-change:transform,opacity;`;
+    wrap.appendChild(piece);
+
+    if (typeof piece.animate === 'function') {
+      piece.animate(
+        [
+          { transform: 'translate3d(0, 0, 0) rotate(0deg) scale(0.9)', opacity: 1 },
+          { transform: `translate3d(${(dx * 0.55).toFixed(1)}px, ${peakY.toFixed(1)}px, 0) rotate(${(spin * 0.55).toFixed(0)}deg) scale(1)`, opacity: 1, offset: 0.42 },
+          { transform: `translate3d(${dx.toFixed(1)}px, ${endY.toFixed(1)}px, 0) rotate(${spin.toFixed(0)}deg) scale(0.7)`, opacity: 0 }
+        ],
+        {
+          duration: durationMs + (i % 4) * 35,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          fill: 'forwards'
+        }
+      );
     }
-    if (frame < 68) requestAnimationFrame(step);
-    else canvas.remove();
-  };
-  requestAnimationFrame(step);
+  }
+
+  document.body.appendChild(wrap);
+  window.setTimeout(() => {
+    if (wrap.isConnected) wrap.remove();
+  }, 960);
 }
 
 initThemeFromStorage();
