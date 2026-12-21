@@ -233,6 +233,9 @@
               <button id="recordBurstBtn" type="button" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#3B185F] to-[#A12568] hover:opacity-95 text-white font-bold text-xs min-h-[40px] transition cursor-pointer">
                 ● Record 25 Samples
               </button>
+              <button id="nextWeakSignBtn" type="button" class="px-3.5 py-2.5 rounded-xl bg-[#3B185F] hover:opacity-95 text-white font-bold text-xs min-h-[40px] transition cursor-pointer" title="Jump to the next curriculum sign with the fewest trained samples">
+                🎯 Train Next Unrecorded
+              </button>
               <button id="clearSignSamplesBtn" type="button" class="px-3.5 py-2.5 rounded-xl bg-[#EDE4F5] hover:bg-[#E0D0EE] border border-[#3B185F]/20 text-[#3B185F] font-bold text-xs min-h-[40px] transition cursor-pointer">
                 Clear Current Sign
               </button>
@@ -568,8 +571,12 @@
 
     function refreshTrainerStatsUI() {
       const stats = getDatasetStats();
+      const trainedCurriculumCount = curriculumList.filter((raw) => {
+        const w = String(raw.word || '').toUpperCase().trim();
+        return Boolean(stats.byLabel[w]?.count);
+      }).length;
       const totalBadge = document.getElementById('datasetTotalBadge');
-      if (totalBadge) totalBadge.textContent = `${stats.total} Samples`;
+      if (totalBadge) totalBadge.textContent = `${stats.total} Samples • ${trainedCurriculumCount}/${curriculumList.length} Signs`;
 
       const mocapStats = getMocapStats();
       const mocapBadge = document.getElementById('mocapStatusBadge');
@@ -595,9 +602,26 @@
           grid.innerHTML = stats.labels
             .map((entry) => {
               const isCur = entry.label === spec.label;
-              return `<span class="px-2 py-1 rounded-lg text-[10px] font-bold border ${isCur ? 'bg-[#3B185F] text-white border-[#3B185F]' : 'bg-[#FAF7FC] text-[#3B185F] border-[#3B185F]/20'}" style="${isCur ? 'color:#FFFFFF !important;' : ''}">${entry.label}: ${entry.count} (${entry.h1}×1H, ${entry.h2}×2H)</span>`;
+              const toneCls = isCur
+                ? 'bg-[#3B185F] text-white border-[#3B185F]'
+                : entry.count >= 12
+                  ? 'bg-[#FAF7FC] text-[#3B185F] border-[#3B185F]/20 hover:bg-[#EDE4F5]'
+                  : 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100';
+              return `<button type="button" data-train-label="${entry.label}" class="px-2 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer ${toneCls}" style="${isCur ? 'color:#FFFFFF !important;' : ''}">${entry.label}: ${entry.count} (${entry.h1}×1H, ${entry.h2}×2H)</button>`;
             })
             .join('');
+          grid.querySelectorAll('[data-train-label]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const lbl = btn.getAttribute('data-train-label');
+              const idx = curriculumList.findIndex((x) => String(x.word || '').toUpperCase().trim() === lbl);
+              if (idx >= 0) {
+                currentIdx = idx;
+                holdStart = null;
+                completing = false;
+                renderPracticeView();
+              }
+            });
+          });
         }
       }
     }
@@ -1060,6 +1084,32 @@
       document.getElementById('recordProgressBar').style.width = '0%';
       document.getElementById('recordProgressPct').textContent = '0%';
       document.getElementById('recordProgressText').textContent = `Show "${spec.label}" in frame to start capturing...`;
+    });
+
+    document.getElementById('nextWeakSignBtn').addEventListener('click', () => {
+      const stats = getDatasetStats();
+      let bestIdx = -1;
+      let bestCount = Infinity;
+      for (let offset = 1; offset <= curriculumList.length; offset++) {
+        const idx = (currentIdx + offset) % curriculumList.length;
+        const w = String(curriculumList[idx].word || '').toUpperCase().trim();
+        const cnt = stats.byLabel[w]?.count || 0;
+        if (cnt < bestCount) {
+          bestCount = cnt;
+          bestIdx = idx;
+          if (cnt === 0) break;
+        }
+      }
+      if (bestIdx >= 0) {
+        stopAllMentorAudio();
+        resetClassifierSmoothing();
+        currentIdx = bestIdx;
+        holdStart = null;
+        completing = false;
+        renderPracticeView();
+        const chosenWord = curriculumList[bestIdx].word;
+        showToast(`Ready to train "${chosenWord}" (${bestCount} existing samples).`, 'info');
+      }
     });
 
     document.getElementById('clearSignSamplesBtn').addEventListener('click', () => {

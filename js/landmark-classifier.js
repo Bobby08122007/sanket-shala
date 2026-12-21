@@ -8,7 +8,7 @@ export const HAND_CONNECTIONS = [
   [0, 17]
 ];
 
-const CUSTOM_DATASET_KEY = 'sanket_shala_custom_isl_samples_v2';
+const CUSTOM_DATASET_KEY = 'sanket_shala_custom_isl_samples_v3';
 
 export const ISL_DISPLAY_NAMES = {
   OPEN_PALM: 'HELLO / 5 / B',
@@ -52,18 +52,18 @@ export const ISL_DISPLAY_NAMES = {
 };
 
 export const TWO_HAND_CONFIG = {
-  namasteMaxPalmGap: 0.54,
-  namasteMaxTipGap: 0.72,
-  schoolMinPalmGap: 0.54,
-  schoolMaxPalmGap: 1.45,
-  schoolMaxTipGap: 1.65,
-  familyMinPalmGap: 1.45,
+  namasteMaxPalmGap: 0.68,
+  namasteMaxTipGap: 0.85,
+  schoolMinPalmGap: 0.68,
+  schoolMaxPalmGap: 1.65,
+  schoolMaxTipGap: 1.85,
+  familyMinPalmGap: 0.85,
   familyMaxPalmGap: 3.6,
   helpMaxPalmGap: 3.4
 };
 
 const tuning = {
-  knnMaxDist: 1.55,
+  knnMaxDist: 1.95,
   confidenceThreshold: 0.78,
   smoothingWindow: 5
 };
@@ -172,15 +172,20 @@ export function sanitizeDetectedHands(allHands, { preferSingleHand = false } = {
 
 function updateWristTrail(lm) {
   if (!lm || !lm[0] || !lm[9]) return;
+  const palm = getPalmCenter(lm);
   const scale = Math.max(dist2D(lm[0], lm[9]), 0.05);
-  wristTrail.push({ x: lm[0].x, y: lm[0].y, scale });
-  if (wristTrail.length > 15) wristTrail.shift();
+  wristTrail.push({
+    x: palm.x * 0.65 + lm[0].x * 0.35,
+    y: palm.y * 0.65 + lm[0].y * 0.35,
+    scale
+  });
+  if (wristTrail.length > 16) wristTrail.shift();
 }
 
 function detectWaveMotion() {
   if (wristTrail.length < 6) return false;
   const xs = wristTrail.map((p) => p.x);
-  if (Math.max(...xs) - Math.min(...xs) <= 0.08) return false;
+  if (Math.max(...xs) - Math.min(...xs) <= 0.075) return false;
   let dirChanges = 0;
   let lastDir = 0;
   for (let i = 1; i < wristTrail.length; i++) {
@@ -197,20 +202,20 @@ function detectForwardSweep() {
   if (wristTrail.length < 6) return false;
   const first = wristTrail[0];
   const last = wristTrail[wristTrail.length - 1];
-  const movedDownOrCloser = (last.y - first.y > 0.075) || (last.scale - first.scale > 0.045);
-  const startedUpper = first.y < 0.62;
-  const lowSideDrift = Math.abs(last.x - first.x) < 0.11;
+  const movedDownOrCloser = (last.y - first.y > 0.055) || (last.scale - first.scale > 0.035);
+  const startedUpper = first.y < 0.66;
+  const lowSideDrift = Math.abs(last.x - first.x) < 0.14;
   return startedUpper && movedDownOrCloser && lowSideDrift;
 }
 
 function detectCircularMotion() {
-  if (wristTrail.length < 8) return false;
+  if (wristTrail.length < 7) return false;
   const xs = wristTrail.map((p) => p.x);
   const ys = wristTrail.map((p) => p.y);
   const spanX = Math.max(...xs) - Math.min(...xs);
   const spanY = Math.max(...ys) - Math.min(...ys);
   const netMove = dist2D(wristTrail[0], wristTrail[wristTrail.length - 1]);
-  return spanX > 0.055 && spanY > 0.045 && netMove < Math.max(spanX, spanY) * 0.8;
+  return spanX > 0.042 && spanY > 0.036 && netMove < Math.max(spanX, spanY) * 0.85;
 }
 
 export function extractFeatureVector(allHands, options = {}) {
@@ -358,10 +363,21 @@ function euclideanDist(a, b) {
   return Math.sqrt(sumSq);
 }
 
+function mirrorSingleHandVec(vec) {
+  const out = vec.slice();
+  for (let i = 0; i < 63; i += 3) out[i] = -out[i];
+  return out;
+}
+
 function classifyWithTrainedKNN(hands) {
   if (!customSamples.length || !hands.length) return null;
 
   const query = extractFeatureVector(hands);
+  const mirroredQuery =
+    hands.length === 1
+      ? mirrorSingleHandVec(query)
+      : extractFeatureVector(hands.map((lm) => lm.map((p) => ({ ...p, x: 1 - (p.x || 0) }))));
+
   const sameHandCount = customSamples.filter((s) => s.handCount === hands.length);
   const pool = sameHandCount.length >= 2 ? sameHandCount : customSamples;
 
@@ -370,13 +386,13 @@ function classifyWithTrainedKNN(hands) {
       label: s.label,
       key: s.key,
       handCount: s.handCount,
-      dist: euclideanDist(query, s.vec)
+      dist: Math.min(euclideanDist(query, s.vec), euclideanDist(mirroredQuery, s.vec))
     }))
     .sort((a, b) => a.dist - b.dist);
 
   const k = Math.min(5, scored.length);
   const topK = scored.slice(0, k);
-  const maxDist = hands.length === 2 ? Math.max(tuning.knnMaxDist, 2.15) : tuning.knnMaxDist;
+  const maxDist = hands.length === 2 ? Math.max(tuning.knnMaxDist, 2.45) : tuning.knnMaxDist;
   if (!topK.length || topK[0].dist > maxDist) {
     return {
       matched: false,
@@ -386,22 +402,30 @@ function classifyWithTrainedKNN(hands) {
   }
 
   const votes = {};
+  const votesByKey = {};
   const keysByLabel = {};
   topK.forEach((item) => {
     const weight = 1 / Math.max(0.12, item.dist * item.dist);
     votes[item.label] = (votes[item.label] || 0) + weight;
+    votesByKey[item.key] = (votesByKey[item.key] || 0) + weight;
     if (!keysByLabel[item.label]) keysByLabel[item.label] = item.key;
   });
 
   const sortedVotes = Object.entries(votes).sort((a, b) => b[1] - a[1]);
+  const sortedKeyVotes = Object.entries(votesByKey).sort((a, b) => b[1] - a[1]);
   const totalWeight = sortedVotes.reduce((sum, [, w]) => sum + w, 0) || 1;
   const bestLabel = sortedVotes[0][0];
-  const bestItem = topK.find((s) => s.label === bestLabel) || topK[0];
-  const voteRatio = sortedVotes[0][1] / totalWeight;
-  if (voteRatio < 0.6) {
+  const bestKey = sortedKeyVotes[0][0];
+  const labelRatio = sortedVotes[0][1] / totalWeight;
+  const keyRatio = sortedKeyVotes[0][1] / totalWeight;
+
+  // If individual synonymous labels split votes (e.g. '2' vs 'V' or 'F' vs '9'), allow unanimous/strong shared posture key
+  const useKeyWin = labelRatio < 0.56 && keyRatio >= 0.68;
+  const voteRatio = useKeyWin ? keyRatio : labelRatio;
+  if (labelRatio < 0.56 && !useKeyWin) {
     return {
       matched: false,
-      nearestDist: Number(bestItem.dist.toFixed(3)),
+      nearestDist: Number(topK[0].dist.toFixed(3)),
       topCandidates: sortedVotes.slice(0, 3).map(([lbl, w]) => ({
         label: lbl,
         share: Math.round((w / totalWeight) * 100)
@@ -409,14 +433,17 @@ function classifyWithTrainedKNN(hands) {
     };
   }
 
-  const distDenom = hands.length === 2 ? maxDist + 0.95 : maxDist + 0.6;
-  const distScore = Math.max(0.25, Math.min(0.99, 1 - bestItem.dist / distDenom));
+  const winningKey = useKeyWin ? bestKey : (keysByLabel[bestLabel] || topK[0].key || bestLabel);
+  const bestItem = topK.find((s) => (useKeyWin ? s.key === winningKey : s.label === bestLabel)) || topK[0];
+
+  const normD = bestItem.dist / maxDist;
+  const distScore = Math.max(0.25, Math.min(0.99, 1 - normD * normD * 0.58));
   const confidence = Math.max(0.35, Math.min(0.99, distScore * 0.74 + voteRatio * 0.26));
 
   return {
     matched: true,
-    key: keysByLabel[bestLabel] || bestItem.key || bestLabel,
-    displayLabel: bestLabel,
+    key: winningKey,
+    displayLabel: useKeyWin ? (ISL_DISPLAY_NAMES[winningKey] || bestLabel) : bestLabel,
     confidence: Number(confidence.toFixed(2)),
     nearestDist: Number(bestItem.dist.toFixed(3)),
     topCandidates: sortedVotes.slice(0, 3).map(([lbl, w]) => ({
@@ -443,6 +470,7 @@ function segmentCosine(a, b, c) {
 
 function getFingerStates(lm) {
   const wrist = lm[0];
+  const palmCenter = getPalmCenter(lm);
   const palmSize = Math.max(dist3D(wrist, lm[9]), 0.05);
 
   const isExtended = (tipIdx, pipIdx, mcpIdx) => {
@@ -451,9 +479,9 @@ function getFingerStates(lm) {
     const mcpDist = dist3D(wrist, lm[mcpIdx]);
     const straightCos = segmentCosine(lm[mcpIdx], lm[pipIdx], lm[tipIdx]);
     return (
-      tipDist > pipDist * 1.1 &&
-      tipDist > mcpDist * 1.2 &&
-      straightCos > 0.62
+      tipDist > pipDist * 1.04 &&
+      tipDist > mcpDist * 1.14 &&
+      straightCos > 0.54
     );
   };
 
@@ -461,8 +489,9 @@ function getFingerStates(lm) {
     if (isExtended(tipIdx, pipIdx, mcpIdx)) return false;
     const tipDist = dist3D(wrist, lm[tipIdx]);
     const pipDist = dist3D(wrist, lm[pipIdx]);
+    const mcpDist = dist3D(wrist, lm[mcpIdx]);
     const straightCos = segmentCosine(lm[mcpIdx], lm[pipIdx], lm[tipIdx]);
-    return tipDist <= pipDist * 0.96 || straightCos < -0.05;
+    return tipDist < palmSize * 0.9 && ((tipDist <= pipDist * 0.78 && tipDist < mcpDist * 1.05) || straightCos < -0.25);
   };
 
   const isHalfBent = (tipIdx, pipIdx, mcpIdx) => {
@@ -473,43 +502,68 @@ function getFingerStates(lm) {
     return straightCos > -0.1 && tipDist > pipDist * 0.78;
   };
 
-  const indexUp = isExtended(8, 6, 5);
+  const isCArc = (tipIdx, pipIdx, mcpIdx) => {
+    const tipDist = dist3D(wrist, lm[tipIdx]);
+    const mcpDist = dist3D(wrist, lm[mcpIdx]);
+    const straightCos = segmentCosine(lm[mcpIdx], lm[pipIdx], lm[tipIdx]);
+    return (
+      straightCos >= -0.35 &&
+      straightCos <= 0.74 &&
+      tipDist > mcpDist * 0.92 &&
+      dist2D(lm[tipIdx], palmCenter) > palmSize * 0.42
+    );
+  };
+
+  const indexDx = (lm[8].x || 0) - (lm[5].x || 0);
+  const indexDy = (lm[8].y || 0) - (lm[5].y || 0);
+  const horizIndex =
+    segmentCosine(lm[5], lm[6], lm[8]) > 0.52 &&
+    dist2D(wrist, lm[8]) > dist2D(wrist, lm[5]) * 1.1 &&
+    Math.abs(indexDx) > Math.abs(indexDy) * 1.05;
+
+  const indexUp = isExtended(8, 6, 5) || horizIndex;
   const middleUp = isExtended(12, 10, 9);
   const ringUp = isExtended(16, 14, 13);
   const pinkyUp = isExtended(20, 18, 17);
   const curled = {
-    index: isCurled(8, 6, 5),
+    index: !indexUp && isCurled(8, 6, 5),
     middle: isCurled(12, 10, 9),
     ring: isCurled(16, 14, 13),
     pinky: isCurled(20, 18, 17)
   };
   const half = {
-    index: isHalfBent(8, 6, 5),
+    index: !indexUp && isHalfBent(8, 6, 5),
     middle: isHalfBent(12, 10, 9),
     ring: isHalfBent(16, 14, 13),
     pinky: isHalfBent(20, 18, 17)
   };
+  const cArcCount = [
+    isCArc(8, 6, 5),
+    isCArc(12, 10, 9),
+    isCArc(16, 14, 13),
+    isCArc(20, 18, 17)
+  ].filter(Boolean).length;
   const halfCount = [half.index, half.middle, half.ring, half.pinky].filter(Boolean).length;
-  const thumbOut = dist3D(lm[4], lm[17]) / palmSize > 0.72 && dist3D(lm[4], lm[5]) / palmSize > 0.36;
+  const thumbOut = dist3D(lm[4], lm[17]) / palmSize > 0.68 && dist3D(lm[4], lm[5]) / palmSize > 0.34;
   const thumbAcross = !thumbOut && dist2D(lm[4], lm[9]) / palmSize < 0.62;
   const thumbUp =
-    dist3D(wrist, lm[4]) > dist3D(wrist, lm[2]) * 1.15 &&
-    lm[4].y < lm[3].y - 0.02 &&
-    lm[4].y < lm[5].y - 0.01;
-  const pinchThumbIndex = dist3D(lm[4], lm[8]) / palmSize < 0.3;
-  const pinchThumbMiddle = dist3D(lm[4], lm[12]) / palmSize < 0.3;
+    dist3D(wrist, lm[4]) > dist3D(wrist, lm[2]) * 1.12 &&
+    lm[4].y < lm[3].y - 0.018 &&
+    lm[4].y < lm[5].y - 0.008;
+  const pinchThumbIndex = dist3D(lm[4], lm[8]) / palmSize < 0.32;
+  const pinchThumbMiddle = dist3D(lm[4], lm[12]) / palmSize < 0.32;
   const indexMiddleGap = dist2D(lm[8], lm[12]) / palmSize;
-  const indexDx = (lm[8].x || 0) - (lm[5].x || 0);
-  const indexDy = (lm[8].y || 0) - (lm[5].y || 0);
 
   return {
     indexUp,
     middleUp,
     ringUp,
     pinkyUp,
+    horizIndex,
     curled,
     half,
     halfCount,
+    cArcCount,
     thumbOut,
     thumbAcross,
     thumbUp,
@@ -528,9 +582,13 @@ function classifySingleHand(landmarks, mediaPipeGesture = null) {
   updateWristTrail(landmarks);
   const f = getFingerStates(landmarks);
   const nowTs = Date.now();
+  const extCount = [f.indexUp, f.middleUp, f.ringUp, f.pinkyUp].filter(Boolean).length;
 
   if (f.pinchThumbIndex && f.middleUp && f.ringUp && f.pinkyUp) return { key: 'OK_PINCH', confidence: 0.93 };
-  if ((f.pinchThumbIndex || f.pinchThumbMiddle) && f.curled.ring && f.curled.pinky && !f.thumbOut) {
+  if (f.indexUp && !f.middleUp && f.curled.ring && f.curled.pinky && f.pinchThumbMiddle) {
+    return { key: 'POINT_UP', confidence: 0.9 };
+  }
+  if (!f.indexUp && (f.pinchThumbIndex || f.pinchThumbMiddle) && f.curled.ring && f.curled.pinky && !f.thumbOut) {
     return { key: 'PINCH_NO', confidence: 0.89 };
   }
   if (f.thumbOut && f.indexUp && f.curled.middle && f.curled.ring && f.pinkyUp) {
@@ -543,7 +601,7 @@ function classifySingleHand(landmarks, mediaPipeGesture = null) {
     return { key: 'L_SHAPE', confidence: 0.91 };
   }
   if (f.indexUp && f.curled.middle && f.curled.ring && f.curled.pinky) {
-    if (Math.abs(f.indexDx) > Math.abs(f.indexDy) * 1.1) {
+    if (f.horizIndex || Math.abs(f.indexDx) > Math.abs(f.indexDy) * 1.05) {
       return { key: 'G_POINT', confidence: 0.88 };
     }
     if (!f.thumbOut) return { key: 'POINT_UP', confidence: 0.9 };
@@ -566,8 +624,8 @@ function classifySingleHand(landmarks, mediaPipeGesture = null) {
     return { key: 'THREE_W', confidence: 0.88 };
   }
 
-  if (f.indexUp && f.middleUp && f.ringUp && f.pinkyUp) {
-    if (detectWaveMotion()) {
+  if (extCount >= 3) {
+    if (detectWaveMotion() && extCount === 4) {
       latchedDynamic = { key: 'OPEN_PALM', ts: nowTs };
       return { key: 'OPEN_PALM', confidence: 0.96, isDynamic: true };
     }
@@ -582,8 +640,10 @@ function classifySingleHand(landmarks, mediaPipeGesture = null) {
     if (nowTs - latchedDynamic.ts < 1550 && (latchedDynamic.key === 'THANK_YOU' || latchedDynamic.key === 'PLEASE')) {
       return { key: latchedDynamic.key, confidence: 0.92, isDynamic: true };
     }
-    if (f.thumbOut) return { key: 'OPEN_PALM', confidence: 0.92 };
-    return { key: 'FOUR_UP', confidence: 0.89 };
+    if (extCount === 4) {
+      if (f.thumbOut) return { key: 'OPEN_PALM', confidence: 0.92 };
+      return { key: 'FOUR_UP', confidence: 0.89 };
+    }
   }
 
   if (f.indexUp && f.middleUp && f.curled.ring && f.curled.pinky) {
@@ -594,14 +654,15 @@ function classifySingleHand(landmarks, mediaPipeGesture = null) {
     return { key: 'THUMB_UP', confidence: 0.9 };
   }
 
+  if (extCount === 0 && !f.thumbUp && detectCircularMotion()) {
+    latchedDynamic = { key: 'SORRY', ts: nowTs };
+    return { key: 'SORRY', confidence: 0.9, isDynamic: true };
+  }
+  if (extCount === 0 && !f.thumbUp && nowTs - latchedDynamic.ts < 1550 && latchedDynamic.key === 'SORRY') {
+    return { key: 'SORRY', confidence: 0.9, isDynamic: true };
+  }
+
   if (f.curled.index && f.curled.middle && f.curled.ring && f.curled.pinky && !f.thumbUp) {
-    if (detectCircularMotion()) {
-      latchedDynamic = { key: 'SORRY', ts: nowTs };
-      return { key: 'SORRY', confidence: 0.9, isDynamic: true };
-    }
-    if (nowTs - latchedDynamic.ts < 1550 && latchedDynamic.key === 'SORRY') {
-      return { key: 'SORRY', confidence: 0.9, isDynamic: true };
-    }
     if (!f.thumbAcross && dist2D(landmarks[4], landmarks[6]) > f.palmSize * 0.28) {
       return { key: 'A_FIST', confidence: 0.88 };
     }
@@ -609,15 +670,29 @@ function classifySingleHand(landmarks, mediaPipeGesture = null) {
   }
 
   const avgTipDist = (dist2D(landmarks[8], landmarks[4]) + dist2D(landmarks[12], landmarks[4])) / (2 * f.palmSize);
+  const thumbIndexGap = dist2D(landmarks[8], landmarks[4]) / f.palmSize;
   const ringPinchGap = dist2D(landmarks[16], landmarks[4]) / f.palmSize;
-  if (avgTipDist <= 0.34 && (f.curled.ring || f.curled.pinky || ringPinchGap < 0.45)) {
+  const arcReach = dist2D(landmarks[8], landmarks[0]) / f.palmSize;
+  if (
+    extCount === 0 &&
+    arcReach > 0.72 &&
+    (avgTipDist <= 0.42 || thumbIndexGap <= 0.36) &&
+    (f.curled.ring || f.curled.pinky || ringPinchGap < 0.48)
+  ) {
     return { key: 'O_CIRCLE', confidence: 0.87 };
   }
-  if (avgTipDist > 0.36 && avgTipDist < 0.88 && !f.indexUp && !f.middleUp && !f.ringUp && !f.pinkyUp && f.halfCount >= 3) {
-    return { key: 'C_SHAPE', confidence: 0.84 };
+  if (
+    extCount === 0 &&
+    avgTipDist > 0.36 &&
+    avgTipDist < 1.02 &&
+    thumbIndexGap > 0.35 &&
+    dist2D(landmarks[4], landmarks[17]) > f.palmSize * 0.45 &&
+    f.cArcCount >= 3
+  ) {
+    return { key: 'C_SHAPE', confidence: 0.85 };
   }
 
-  if (mediaPipeGesture && mediaPipeGesture.score >= 0.86 && f.halfCount <= 1) {
+  if (mediaPipeGesture && mediaPipeGesture.score >= 0.85 && f.halfCount <= 1) {
     const map = {
       Open_Palm: f.indexUp && f.middleUp && f.ringUp ? 'OPEN_PALM' : null,
       Closed_Fist: f.curled.index && f.curled.middle && f.curled.ring ? 'CLOSED_FIST' : null,
@@ -665,7 +740,7 @@ function classifyTwoHands(lm1, lm2, h1, h2) {
   if (keys.has('THUMB_UP') && (keys.has('OPEN_PALM') || keys.has('FOUR_UP'))) {
     return { key: 'TWO_HAND_HELP', confidence: Math.max(avgConf, 0.91), spatial };
   }
-  if (h1.key === 'POINT_UP' && h2.key === 'POINT_UP') {
+  if (['POINT_UP', 'X_HOOK', 'G_POINT'].includes(h1.key) && ['POINT_UP', 'X_HOOK', 'G_POINT'].includes(h2.key)) {
     return { key: 'TWO_HAND_POINT', confidence: Math.max(avgConf, 0.9), spatial };
   }
   if (isFlatOrOpenHand(h1) && isFlatOrOpenHand(h2)) {

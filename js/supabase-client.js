@@ -279,6 +279,67 @@ export async function signUpWithEmail(email, password, fullNameOrMeta = {}, user
   return data;
 }
 
+async function createNoncePair() {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  const rawNonce = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  const hashBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rawNonce));
+  const hashedNonce = Array.from(new Uint8Array(hashBuf), (b) => b.toString(16).padStart(2, '0')).join('');
+  return { rawNonce, hashedNonce };
+}
+
+export async function initBrandedGoogleSignIn({ containerEl, onSuccess, onError } = {}) {
+  const clientId = String(APP_CONFIG?.googleClientId || '').trim();
+  if (!supabase || !clientId || !containerEl || window.location.protocol === 'file:') return false;
+
+  try {
+    if (!window.google?.accounts?.id) {
+      await new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://accounts.google.com/gsi/client';
+        script.async = true;
+        script.defer = true;
+        script.onload = resolve;
+        script.onerror = reject;
+        document.head.appendChild(script);
+      });
+    }
+    const { rawNonce, hashedNonce } = await createNoncePair();
+    window.google.accounts.id.initialize({
+      client_id: clientId,
+      nonce: hashedNonce,
+      callback: async (response) => {
+        try {
+          if (!response?.credential) throw new Error('Google did not return an ID token.');
+          const { data, error } = await supabase.auth.signInWithIdToken({
+            provider: 'google',
+            token: response.credential,
+            nonce: rawNonce
+          });
+          if (error) throw error;
+          if (typeof onSuccess === 'function') onSuccess(data);
+        } catch (err) {
+          if (typeof onError === 'function') onError(err);
+        }
+      }
+    });
+    const host = document.createElement('div');
+    host.className = 'w-full flex justify-center';
+    containerEl.insertAdjacentElement('afterend', host);
+    containerEl.classList.add('hidden');
+    window.google.accounts.id.renderButton(host, {
+      theme: 'outline',
+      size: 'large',
+      width: Math.min(360, Math.max(240, host.clientWidth || 320)),
+      text: 'continue_with',
+      shape: 'pill'
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function signInWithGoogle() {
   if (!supabase) throw new Error('Supabase is not configured yet.');
   if (window.location.protocol === 'file:') {

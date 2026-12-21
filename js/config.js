@@ -7,6 +7,8 @@ export const SUPABASE_CONFIG = {
 
 export const APP_CONFIG = {
   brandName: 'Sanket Shala',
+  // Optional Google Web Client ID (xxx.apps.googleusercontent.com) for branded on-site Sign In With Google (uses signInWithIdToken so Google displays Sanket Shala instead of *.supabase.co)
+  googleClientId: '',
   defaultLanguage: 'ISL', // 'ISL' (Indian Sign Language) | 'ASL' (American Sign Language)
   supportedLanguages: ['ISL', 'ASL'],
   mediaAssets: {

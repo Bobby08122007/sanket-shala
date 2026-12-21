@@ -314,18 +314,32 @@
     }
 
     const supabase = authModule ? authModule.supabase : null;
+    const googleBtn = document.getElementById('googleOAuthBtn');
+    const brandedReady =
+      authModule && typeof authModule.initBrandedGoogleSignIn === 'function'
+        ? await authModule.initBrandedGoogleSignIn({
+            containerEl: googleBtn,
+            onSuccess: () => {
+              ui.showMsg('Signed in with Google! Redirecting to Practice Studio...', false);
+              setTimeout(() => window.location.replace('practice.html'), 450);
+            },
+            onError: (err) => ui.showMsg(err?.message || 'Google Sign-In failed.', true)
+          })
+        : false;
 
-    document.getElementById('googleOAuthBtn')?.addEventListener('click', async () => {
-      if (!authModule || !supabase || typeof authModule.signInWithGoogle !== 'function') {
-        ui.showMsg('Configure js/supabase-client.js with your Supabase keys to enable Google Sign-In.', true);
-        return;
-      }
-      try {
-        await authModule.signInWithGoogle();
-      } catch (err) {
-        ui.showMsg(err?.message || 'Could not start Google Sign-In.', true);
-      }
-    });
+    if (!brandedReady) {
+      googleBtn?.addEventListener('click', async () => {
+        if (!authModule || !supabase || typeof authModule.signInWithGoogle !== 'function') {
+          ui.showMsg('Configure js/supabase-client.js with your Supabase keys to enable Google Sign-In.', true);
+          return;
+        }
+        try {
+          await authModule.signInWithGoogle();
+        } catch (err) {
+          ui.showMsg(err?.message || 'Could not start Google Sign-In.', true);
+        }
+      });
+    }
 
     function formatAuthError(err, isSignUp) {
       const rawMessage = err && err.message ? String(err.message) : '';
