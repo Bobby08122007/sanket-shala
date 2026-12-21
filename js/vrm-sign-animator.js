@@ -114,63 +114,68 @@ function getFingerTargetSpec(pose = {}, isLeft = false) {
   const kState = p.pinky || 'up';
   const crossed = Boolean(p.crossed);
 
-  const curlFor = (st) => {
-    if (st === 'down') return [1.32, 1.42, 1.05];
-    if (st === 'half') return [0.52, 0.68, 0.48];
-    if (st === 'pinch') return [0.68, 0.82, 0.56];
-    return [0.05, 0.04, 0.03];
+  const curlFor = (st, bias = 0) => {
+    if (st === 'down') return [1.26 + bias, 1.38 + bias, 0.98 + bias * 0.6];
+    if (st === 'half') return [0.46 + bias * 0.5, 0.64 + bias * 0.5, 0.48 + bias * 0.4];
+    if (st === 'pinch') return [0.62 + bias * 0.25, 0.80 + bias * 0.25, 0.56 + bias * 0.2];
+    return [0.04, 0.04, 0.02];
   };
 
   const spreadFor = (st, baseSpread) => {
     if (st === 'spread') return baseSpread * 1.35;
-    if (st === 'up') return baseSpread * 0.25;
+    if (st === 'up') return baseSpread * 0.22;
     return 0;
   };
 
-  let thumb = { y: -0.15, z1: -0.15, z2: 0.06, z3: 0.04 };
+  // opp = diagonal inward opposition across palm, y = radial abduction, z = flexion
+  let thumb = { opp: 0.08, y: -0.22, z1: -0.10, z2: 0.08, z3: 0.05 };
   if (tState === 'up') {
-    thumb = { y: -0.25, z1: -0.35, z2: 0.04, z3: 0.03 };
+    thumb = { opp: -0.05, y: -0.34, z1: -0.28, z2: 0.04, z3: 0.03 };
   } else if (tState === 'out') {
-    thumb = { y: -0.32, z1: -0.18, z2: 0.05, z3: 0.04 };
+    thumb = { opp: 0.04, y: -0.34, z1: -0.14, z2: 0.07, z3: 0.05 };
   } else if (tState === 'across' || tState === 'in') {
-    thumb = { y: 0.56, z1: 0.52, z2: 0.76, z3: 0.55 };
+    thumb = { opp: 0.66, y: 0.36, z1: 0.48, z2: 0.62, z3: 0.44 };
   } else if (tState === 'pinch') {
-    thumb = { y: 0.42, z1: 0.36, z2: 0.45, z3: 0.32 };
+    thumb = { opp: 0.62, y: 0.22, z1: 0.38, z2: 0.42, z3: 0.30 };
   } else if (tState === 'down') {
-    thumb = { y: 0.32, z1: 0.44, z2: 0.62, z3: 0.44 };
+    thumb = { opp: 0.54, y: 0.26, z1: 0.46, z2: 0.56, z3: 0.38 };
   }
 
   let indexSpread = spreadFor(iState, 0.16);
   let middleSpread = spreadFor(mState, 0.03);
+  let indexCrossTilt = 0;
+  let middleCrossTilt = 0;
   if (crossed) {
-    indexSpread = -0.13;
+    indexSpread = -0.15;
     middleSpread = 0.15;
+    indexCrossTilt = 0.14;
+    middleCrossTilt = -0.10;
   }
 
   const mirror = isLeft ? -1 : 1;
 
   return {
     Thumb: [
-      { x: 0, y: thumb.y * mirror, z: thumb.z1 * mirror },
-      { x: 0, y: 0, z: thumb.z2 * mirror },
+      { x: thumb.opp, y: thumb.y * mirror, z: thumb.z1 * mirror },
+      { x: thumb.opp * 0.25, y: 0, z: thumb.z2 * mirror },
       { x: 0, y: 0, z: thumb.z3 * mirror }
     ],
-    Index: curlFor(iState).map((c, idx) => ({
-      x: 0,
+    Index: curlFor(iState, 0).map((c, idx) => ({
+      x: idx === 0 ? indexCrossTilt * mirror : 0,
       y: idx === 0 ? indexSpread * mirror : 0,
       z: -c * mirror
     })),
-    Middle: curlFor(mState).map((c, idx) => ({
-      x: 0,
+    Middle: curlFor(mState, 0.03).map((c, idx) => ({
+      x: idx === 0 ? middleCrossTilt * mirror : 0,
       y: idx === 0 ? middleSpread * mirror : 0,
       z: -c * mirror
     })),
-    Ring: curlFor(rState).map((c, idx) => ({
+    Ring: curlFor(rState, 0.06).map((c, idx) => ({
       x: 0,
       y: idx === 0 ? spreadFor(rState, -0.09) * mirror : 0,
       z: -c * mirror
     })),
-    Pinky: curlFor(kState).map((c, idx) => ({
+    Pinky: curlFor(kState, 0.09).map((c, idx) => ({
       x: 0,
       y: idx === 0 ? spreadFor(kState, -0.18) * mirror : 0,
       z: -c * mirror
@@ -342,19 +347,20 @@ function getSignChoreography(label, poseConfig = null, t = 0) {
     rFingerDir = [0, 0.95, -0.3];
     rPalmNormal = [-0.9, 0, -0.3];
   } else if (key === 'BROTHER' || key === 'SISTER') {
-    const startY = key === 'BROTHER' ? 0.2 : 0.06;
-    if (t < 0.4) {
-      rWrist = [0.07, startY, -0.21];
-      rFingerDir = [-0.4, 0.85, 0.3];
+    const startY = key === 'BROTHER' ? 0.2 : 0.07;
+    if (t < 0.38) {
+      rWrist = [0.06, startY, -0.24];
+      rFingerDir = [-0.35, 0.85, 0.25];
       rPalmNormal = [-0.8, 0, -0.5];
     } else {
       lActive = true;
-      rWrist = [0.05, -0.14, -0.28];
-      rFingerDir = [0, 0.45, -0.89];
-      rPalmNormal = [0, -1, 0];
-      lWrist = [-0.05, -0.14, -0.28];
-      lFingerDir = [0, 0.45, -0.89];
-      lPalmNormal = [0, -1, 0];
+      const gapX = key === 'SISTER' ? 0.044 : 0.032;
+      rWrist = [gapX, -0.13, -0.27];
+      rFingerDir = key === 'SISTER' ? [0, 0.94, -0.28] : [-0.2, 0.88, -0.38];
+      rPalmNormal = [0, 0, -1];
+      lWrist = [-gapX, -0.13, -0.27];
+      lFingerDir = key === 'SISTER' ? [0, 0.94, -0.28] : [0.2, 0.88, -0.38];
+      lPalmNormal = [0, 0, -1];
       lPose = { thumb: 'across', index: 'up', middle: 'down', ring: 'down', pinky: 'down' };
     }
   } else if (key === 'FAMILY') {
@@ -700,10 +706,25 @@ function getSignChoreography(label, poseConfig = null, t = 0) {
       ? { thumb: 'out', index: 'half', middle: 'half', ring: 'half', pinky: 'half' }
       : { thumb: 'across', index: 'up', middle: 'down', ring: 'down', pinky: 'down' };
   } else {
-    // Remaining letters (A, B, D, E, F, I, K, L, M, N, R, S, T, U, V, W, X, Y) & numbers (1-9, 0)
+    // Anatomically tailored wrist & palm angles for remaining letters (A–Z) and numbers (0–9)
     rWrist = [0.16, -0.04, -0.28];
-    rFingerDir = [0, 0.98, -0.15];
+    rFingerDir = [0, 0.97, -0.18];
     rPalmNormal = [0, 0, -1];
+
+    if (key === 'M' || key === 'N') {
+      rWrist = [0.16, -0.02, -0.29];
+      rFingerDir = [0, 0.82, -0.56];
+      rPalmNormal = [-0.22, -0.45, -0.86];
+    } else if (key === 'T' || key === 'A' || key === 'D' || key === 'X') {
+      rPalmNormal = [-0.52, 0, -0.85];
+    } else if (key === 'K') {
+      rFingerDir = [-0.12, 0.96, -0.24];
+      rPalmNormal = [-0.36, 0.14, -0.92];
+    } else if (key === 'I' || key === 'Y' || key === '6' || key === '8') {
+      rPalmNormal = [-0.28, 0, -0.96];
+    } else if (key === '7' || key === '9') {
+      rPalmNormal = [-0.66, 0, -0.75];
+    }
 
     if (motion === 'wave') {
       rWrist[0] += s2 * 0.035;
@@ -815,6 +836,8 @@ export class VrmSignAnimator {
       chest: null,
       neck: null,
       head: null,
+      lEye: null,
+      rEye: null,
       lShoulder: null,
       lArm: null,
       lForeArm: null,
@@ -859,7 +882,8 @@ export class VrmSignAnimator {
       this.restQuats[bone.uuid] = bone.quaternion.clone();
       this.targetQuats[bone.uuid] = bone.quaternion.clone();
 
-      if (n === 'lefteye' || n === 'avatar_eyel') leftEyeObj = bone;
+      if (n === 'lefteye' || n === 'avatar_eyel') { leftEyeObj = bone; rig.lEye = bone; }
+      else if (n === 'righteye' || n === 'avatar_eyer') { rig.rEye = bone; }
 
       if (n === 'avatar_spine1' || n === 'spine1') rig.spine = bone;
       else if (n === 'avatar_spine2' || n === 'spine2' || n === 'chest' || n === 'upperchest') rig.chest = bone;
@@ -961,9 +985,15 @@ export class VrmSignAnimator {
           const curlAxisLocal = new THREE.Vector3().crossVectors(dirLocal, palmLocal);
           if (curlAxisLocal.lengthSq() < 1e-5) curlAxisLocal.set(0, 0, isLeft ? 1 : -1);
           curlAxisLocal.normalize();
+          const spreadLocal = palmLocal.clone().normalize();
+          // Anatomical thumb saddle/opposition axis angled ~45° inward across the palm
+          const opposeAxisLocal = curlAxisLocal.clone().addScaledVector(spreadLocal, isLeft ? -0.78 : 0.78).normalize();
           this.fingerAxes.set(jb.uuid, {
+            isThumb: fk === 'Thumb',
             curlAxis: curlAxisLocal,
-            spreadAxis: palmLocal.clone().normalize()
+            spreadAxis: spreadLocal,
+            opposeAxis: opposeAxisLocal,
+            dirAxis: dirLocal
           });
         }
       });
@@ -971,6 +1001,8 @@ export class VrmSignAnimator {
       const qShoulderRestRoot = this._getBoneRootQuat(root, shoulderBone);
       const qChestRestRoot = this._getBoneRootQuat(root, rig.chest);
       const qHeadRestRoot = this._getBoneRootQuat(root, rig.head);
+      const qLEyeRestRoot = this._getBoneRootQuat(root, rig.lEye);
+      const qREyeRestRoot = this._getBoneRootQuat(root, rig.rEye);
 
       return {
         shoulderPos: pS,
@@ -982,6 +1014,8 @@ export class VrmSignAnimator {
         qShoulderRestRoot,
         qChestRestRoot,
         qHeadRestRoot,
+        qLEyeRestRoot,
+        qREyeRestRoot,
         qArmRestRoot,
         qForeRestRoot,
         qHandRestRoot,
@@ -1180,12 +1214,23 @@ export class VrmSignAnimator {
 
         const axes = this.fingerAxes.get(bone.uuid);
         if (axes) {
-          // Convert curl & spread scalars into the calibrated local curlAxis & spreadAxis
+          // Convert curl, spread, and thumb opposition scalars into calibrated anatomical axes
           const curlRad = -(sp.z || 0) * mirror;
           const spreadRad = (sp.y || 0) * mirror;
-          const qCurl = new THREE.Quaternion().setFromAxisAngle(axes.curlAxis, curlRad);
-          const qSpread = new THREE.Quaternion().setFromAxisAngle(axes.spreadAxis, spreadRad);
-          this.targetQuats[bone.uuid] = this.restQuats[bone.uuid].clone().multiply(qSpread).multiply(qCurl);
+          const opposeRad = sp.x || 0;
+          if (axes.isThumb) {
+            const qOppose = new THREE.Quaternion().setFromAxisAngle(axes.opposeAxis || axes.curlAxis, opposeRad);
+            const qCurl = new THREE.Quaternion().setFromAxisAngle(axes.curlAxis, curlRad);
+            const qSpread = new THREE.Quaternion().setFromAxisAngle(axes.spreadAxis, spreadRad);
+            this.targetQuats[bone.uuid] = this.restQuats[bone.uuid].clone().multiply(qOppose).multiply(qSpread).multiply(qCurl);
+          } else {
+            const qTilt = opposeRad ? new THREE.Quaternion().setFromAxisAngle(axes.dirAxis || axes.spreadAxis, opposeRad * mirror) : null;
+            const qCurl = new THREE.Quaternion().setFromAxisAngle(axes.curlAxis, curlRad);
+            const qSpread = new THREE.Quaternion().setFromAxisAngle(axes.spreadAxis, spreadRad);
+            const combined = this.restQuats[bone.uuid].clone().multiply(qSpread).multiply(qCurl);
+            if (qTilt) combined.multiply(qTilt);
+            this.targetQuats[bone.uuid] = combined;
+          }
         } else {
           this._setBoneEuler(bone, sp.x || 0, sp.y || 0, sp.z || 0);
         }
@@ -1260,12 +1305,20 @@ export class VrmSignAnimator {
 
     const chestRest = this.axisProfile?.right?.qChestRestRoot;
     const headRest = this.axisProfile?.right?.qHeadRestRoot;
+    const lEyeRest = this.axisProfile?.right?.qLEyeRestRoot;
+    const rEyeRest = this.axisProfile?.right?.qREyeRestRoot;
+    const idleShiftYaw = Math.sin(elapsed * 0.72) * 0.022;
+    const idleShiftRoll = Math.sin(elapsed * 0.54) * 0.014;
+    let gazeYaw = Math.sin(elapsed * 0.9) * 0.028;
+    let gazePitch = Math.sin(elapsed * 1.4) * 0.018;
 
     if (isSigning && mocap) {
       if (r.chest) this._setRootRelativeEuler(root, r.chest, chestRest, breath + (mocap.spine[0] || 0), mocap.spine[1] || 0, mocap.spine[2] || 0);
       if (r.head) {
         this._setRootRelativeEuler(root, r.head, headRest, mocap.head[0] || 0, mocap.head[1] || 0, mocap.head[2] || 0);
       }
+      gazeYaw += (mocap.rWrist?.[0] || 0) * 0.14;
+      gazePitch += (mocap.rWrist?.[1] || 0) * 0.12;
 
       this._solveArmIK({
         root,
@@ -1319,7 +1372,7 @@ export class VrmSignAnimator {
     } else if (isSigning) {
       const ch = getSignChoreography(signLabel, poseConfig, demoCycleT);
 
-      if (r.chest) this._setRootRelativeEuler(root, r.chest, chestRest, breath + ch.spinePitch, 0, 0);
+      if (r.chest) this._setRootRelativeEuler(root, r.chest, chestRest, breath + ch.spinePitch, idleShiftYaw * 0.5, idleShiftRoll * 0.5);
       if (r.head) {
         this._setRootRelativeEuler(
           root,
@@ -1330,6 +1383,8 @@ export class VrmSignAnimator {
           ch.headRoll + Math.sin(elapsed * 1.5) * 0.015
         );
       }
+      gazeYaw += (ch.rWrist?.[0] || 0) * 0.16;
+      gazePitch += (ch.rWrist?.[1] || 0) * 0.12;
 
       this._solveArmIK({
         root,
@@ -1421,7 +1476,7 @@ export class VrmSignAnimator {
       this._applyFingerRig(r.lFingers, getFingerTargetSpec({ thumb: 'out', index: 'half', middle: 'half', ring: 'half', pinky: 'half' }, true), true);
     } else {
       const isListen = state === 'listen';
-      if (r.chest) this._setRootRelativeEuler(root, r.chest, chestRest, breath + (isListen ? 0.04 : 0.01), 0, 0);
+      if (r.chest) this._setRootRelativeEuler(root, r.chest, chestRest, breath + (isListen ? 0.04 : 0.01), idleShiftYaw, idleShiftRoll);
       if (r.head) {
         const pitch = isListen
           ? 0.04 + Math.max(0, Math.sin(elapsed * 4.2)) * 0.1
@@ -1430,8 +1485,9 @@ export class VrmSignAnimator {
         const roll = isListen ? 0.05 : Math.sin(elapsed * 0.55) * 0.015;
         this._setRootRelativeEuler(root, r.head, headRest, pitch, yaw, roll);
       }
+      if (isListen) { gazeYaw *= 0.4; gazePitch = 0.02; }
 
-      const sway = Math.sin(elapsed * 1.3) * 0.01;
+      const sway = Math.sin(elapsed * 1.3) * 0.012;
       this._solveArmIK({
         root,
         shoulderBone: r.rShoulder,
@@ -1441,7 +1497,7 @@ export class VrmSignAnimator {
         shoulderPos: this.shoulderOffR,
         upperLen: this.upperLenR,
         foreLen: this.foreLenR,
-        wristRelTorso: [0.21, -0.45 + sway, -0.07],
+        wristRelTorso: [0.21 + idleShiftRoll * 0.25, -0.45 + sway, -0.07],
         fingerDir: [-0.05, -0.96, -0.25],
         palmNormal: [-1, 0, 0],
         isLeft: false
@@ -1457,7 +1513,7 @@ export class VrmSignAnimator {
         shoulderPos: this.shoulderOffL,
         upperLen: this.upperLenL,
         foreLen: this.foreLenL,
-        wristRelTorso: [-0.21, -0.45 - sway, -0.07],
+        wristRelTorso: [-0.21 + idleShiftRoll * 0.25, -0.45 - sway, -0.07],
         fingerDir: [0.05, -0.96, -0.25],
         palmNormal: [1, 0, 0],
         isLeft: true
@@ -1465,7 +1521,13 @@ export class VrmSignAnimator {
       this._applyFingerRig(r.lFingers, getFingerTargetSpec({ thumb: 'out', index: 'half', middle: 'half', ring: 'half', pinky: 'half' }, true), true);
     }
 
-    const alpha = 1 - Math.exp(-11.0 * Math.min(delta, 0.05));
+    // Animate eye bones for natural learner eye contact & micro-glances (even on morph-free GLBs)
+    const clampedEyeYaw = Math.max(-0.08, Math.min(0.08, gazeYaw));
+    const clampedEyePitch = Math.max(-0.05, Math.min(0.05, gazePitch));
+    if (r.lEye && lEyeRest) this._setRootRelativeEuler(root, r.lEye, lEyeRest, clampedEyePitch, clampedEyeYaw, 0);
+    if (r.rEye && rEyeRest) this._setRootRelativeEuler(root, r.rEye, rEyeRest, clampedEyePitch, clampedEyeYaw, 0);
+
+    const alpha = 1 - Math.exp(-11.5 * Math.min(delta, 0.05));
     root.traverse((node) => {
       if (this.targetQuats[node.uuid]) {
         node.quaternion.slerp(this.targetQuats[node.uuid], alpha);

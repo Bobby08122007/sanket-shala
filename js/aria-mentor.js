@@ -81,6 +81,9 @@ export class AriaMentorController {
     this._demoLoopsRemaining = 0;
     this._isSpeakingSteps = false;
     this._isDemoPlaying = false;
+    this._activeStepIndex = 0;
+    this._activeStepCount = 0;
+    this._stepProgress = 0;
     this._stepTimers = [];
 
     this._cameraFraming = {
@@ -324,6 +327,8 @@ export class AriaMentorController {
     this._stepTimers.forEach((id) => clearTimeout(id));
     this._stepTimers = [];
     this._isSpeakingSteps = false;
+    this._activeStepIndex = 0;
+    this._activeStepCount = 0;
   }
 
   speakStepsSlowly(steps = [], fallbackText = '') {
@@ -349,16 +354,23 @@ export class AriaMentorController {
 
     this._isSpeakingSteps = true;
     this._isDemoPlaying = true;
+    this._activeStepCount = queue.length;
+    this._activeStepIndex = 0;
+    this._stepProgress = 0;
     this._demoLoopsRemaining = Math.max(2, queue.length);
 
     const speakAt = (idx) => {
       if (idx >= queue.length) {
         this._isSpeakingSteps = false;
         this._isDemoPlaying = false;
+        this._activeStepIndex = 0;
+        this._activeStepCount = 0;
         this._demoLoopsRemaining = 0;
         this.setState('idle');
         return;
       }
+      this._activeStepIndex = idx;
+      this._stepProgress = 0;
       const line = `Step ${idx + 1}. ${queue[idx]}`;
       let advanced = false;
       let guardTimer = null;
@@ -717,18 +729,27 @@ export class AriaMentorController {
       const elapsed = this._clock.elapsedTime;
 
       if (this._isDemoPlaying) {
-        this._demoProgress += (delta * this.playbackSpeed) / this._demoDuration;
-        if (this._demoProgress >= 1.0) {
-          this._demoProgress = this._demoProgress % 1.0;
-          if (!this._isSpeakingSteps) {
-            if (this._demoLoopsRemaining > 1) {
-              this._demoLoopsRemaining -= 1;
-            } else {
-              this._demoProgress = 0;
-              this._demoLoopsRemaining = 0;
-              this._isDemoPlaying = false;
-              if (this.state === 'demonstrate') this.setState('idle');
-              else this._updateSignCardAnimation();
+        if (this._isSpeakingSteps && this._activeStepCount > 1) {
+          // Align animation phase directly to the spoken step (Step 1: setup, Step 2: peak hold, Step 3+: sweep)
+          const frac = Math.min(1, this._activeStepIndex / Math.max(1, this._activeStepCount));
+          const span = 1 / this._activeStepCount;
+          this._stepProgress = Math.min(1, this._stepProgress + (delta * this.playbackSpeed) / 1.8);
+          const targetT = Math.min(0.98, frac + span * (0.35 + 0.55 * Math.sin(this._stepProgress * Math.PI * 0.5)));
+          this._demoProgress += (targetT - this._demoProgress) * Math.min(1, delta * 5.5);
+        } else {
+          this._demoProgress += (delta * this.playbackSpeed) / this._demoDuration;
+          if (this._demoProgress >= 1.0) {
+            this._demoProgress = this._demoProgress % 1.0;
+            if (!this._isSpeakingSteps) {
+              if (this._demoLoopsRemaining > 1) {
+                this._demoLoopsRemaining -= 1;
+              } else {
+                this._demoProgress = 0;
+                this._demoLoopsRemaining = 0;
+                this._isDemoPlaying = false;
+                if (this.state === 'demonstrate') this.setState('idle');
+                else this._updateSignCardAnimation();
+              }
             }
           }
         }
