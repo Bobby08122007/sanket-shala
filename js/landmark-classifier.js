@@ -824,6 +824,102 @@ function applyTemporalSmoothing(result) {
   return result;
 }
 
+let tfModel = null;
+let tfLabels = [];
+let tfModelLoadPromise = null;
+
+export async function loadNeuralClassifier(
+  modelUrl = './models/tfjs_model/model.json',
+  labelsUrl = './models/labels.json'
+) {
+  if (tfModel && tfLabels.length) return true;
+  if (tfModelLoadPromise) return tfModelLoadPromise;
+  tfModelLoadPromise = (async () => {
+    try {
+      if (typeof window === 'undefined' || !window.tf?.loadLayersModel) return false;
+      const [model, labelsRes] = await Promise.all([
+        window.tf.loadLayersModel(modelUrl),
+        fetch(labelsUrl, { cache: 'no-store' })
+      ]);
+      if (!labelsRes.ok) return false;
+      const parsed = await labelsRes.json();
+      if (!Array.isArray(parsed) || !parsed.length) return false;
+      tfModel = model;
+      tfLabels = parsed;
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+  return tfModelLoadPromise;
+}
+
+export function isNeuralClassifierReady() {
+  return Boolean(tfModel && tfLabels.length);
+}
+
+function classifyWithTFJS(hands) {
+  if (!tfModel || !tfLabels.length || typeof window === 'undefined' || !window.tf) return null;
+  if (!Array.isArray(hands) || !hands.length) return null;
+
+  const query = extractFeatureVector(hands);
+  const mirroredQuery =
+    hands.length === 1
+      ? mirrorSingleHandVec(query)
+      : extractFeatureVector(hands.map((lm) => lm.map((p) => ({ ...p, x: 1 - (p.x || 0) }))));
+
+  try {
+    const [p1, p2] = window.tf.tidy(() => {
+      const batch = window.tf.tensor2d([query, mirroredQuery], [2, 128]);
+      const out = tfModel.predict(batch);
+      const flat = Array.from(out.dataSync());
+      const n = tfLabels.length;
+      return [flat.slice(0, n), flat.slice(n, n * 2)];
+    });
+
+    const probs = p1.map((v, i) => Math.max(v, p2[i] || 0));
+    let bestIdx = 0;
+    let bestProb = -1;
+    let noneProb = 0;
+
+    for (let i = 0; i < tfLabels.length; i++) {
+      const meta = tfLabels[i];
+      const lbl = String(meta?.label || '').toLowerCase();
+      const prob = probs[i] || 0;
+      if (lbl === 'none') {
+        noneProb = prob;
+        continue;
+      }
+      // Enforce hand-count consistency on 2H signs
+      if (meta?.handCount === 2 && hands.length < 2) continue;
+      if (prob > bestProb) {
+        bestProb = prob;
+        bestIdx = i;
+      }
+    }
+
+    if (noneProb >= 0.72 && noneProb >= bestProb) {
+      return { matched: false, isNone: true, confidence: Number(noneProb.toFixed(2)), source: 'tfjs-none' };
+    }
+
+    const bestMeta = tfLabels[bestIdx];
+    if (!bestMeta || bestProb < 0.74) {
+      return { matched: false, isNone: false, confidence: Number(Math.max(0, bestProb).toFixed(2)), source: 'tfjs-low' };
+    }
+
+    return {
+      matched: true,
+      isNone: false,
+      key: String(bestMeta.key || bestMeta.label).toUpperCase().trim(),
+      displayLabel: String(bestMeta.label || '').toUpperCase().trim(),
+      confidence: Number(bestProb.toFixed(2)),
+      source: 'tfjs-mlp'
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function classifyLandmarks(landmarksOrHands, mediaPipeGesture = null, targetSign = null) {
   // Always sanitize without dropping genuine second hands so dual-hand tracking works on every sign
   const hands = sanitizeDetectedHands(landmarksOrHands, { preferSingleHand: false });
@@ -870,7 +966,9 @@ export function classifyLandmarks(landmarksOrHands, mediaPipeGesture = null, tar
     }
   }
 
-  // Run 128-dim k-NN classifier (prefer matching handCount, fallback to single-hand k-NN if user is on a 1H sign with 2 hands visible)
+  // Run TensorFlow.js MLP neural classifier alongside 128-dim k-NN
+  const tfPred = classifyWithTFJS(hands);
+
   let knn = classifyWithTrainedKNN(hands);
   if (!targetIsTwoHand && hands.length >= 2 && targetSign && (!knn || !knn.matched || !matchesTargetGesture(knn, targetSign))) {
     const knn1 = classifyWithTrainedKNN([hands[0]]);
@@ -918,6 +1016,36 @@ export function classifyLandmarks(landmarksOrHands, mediaPipeGesture = null, tar
   } else if (knn) {
     chosen.nearestDist = knn.nearestDist;
     chosen.topCandidates = knn.topCandidates || [];
+  }
+
+  // Neural MLP fusion: promotes confident neural matches on resting/angled frames and suppresses 'none' false positives
+  if (tfPred?.isNone && heuristicResult.key === 'UNKNOWN' && (!knn?.matched || (knn.nearestDist ?? 99) > 1.05)) {
+    chosen = {
+      key: 'UNKNOWN',
+      displayLabel: ISL_DISPLAY_NAMES.UNKNOWN,
+      confidence: 0.3,
+      handCount: hands.length,
+      hands: handResults,
+      source: 'tfjs-none'
+    };
+  } else if (tfPred?.matched && !chosen.isDynamic) {
+    const tfMatchesTarget = targetSign && matchesTargetGesture({ ...tfPred, handCount: hands.length }, targetSign);
+    if (
+      chosen.key === 'UNKNOWN' ||
+      (tfMatchesTarget && !matchesTargetGesture(chosen, targetSign) && tfPred.confidence >= 0.8) ||
+      (tfPred.confidence >= 0.88 && (!knn?.matched || (knn.nearestDist ?? 99) > 1.2))
+    ) {
+      chosen = {
+        ...tfPred,
+        handCount: hands.length,
+        hands: handResults,
+        heuristicKey: heuristicResult.key,
+        nearestDist: knn?.nearestDist ?? null,
+        topCandidates: knn?.topCandidates || []
+      };
+    } else if (tfPred.key === chosen.key) {
+      chosen.confidence = Number(Math.max(chosen.confidence || 0, Math.min(0.99, (chosen.confidence + tfPred.confidence) / 2 + 0.04)).toFixed(2));
+    }
   }
 
   // Format human-friendly display label

@@ -25,6 +25,7 @@
     };
   </script>
   <link rel="stylesheet" href="css/main.css?v=20261221" />
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js" defer></script>
   <script type="importmap">
   {
     "imports": {
@@ -164,8 +165,20 @@
                 <div class="px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-xl bg-[#2A0E47]/90 backdrop-blur-md border border-white/25">
                   <span id="handsDetectedBadge" class="text-[11px] sm:text-xs font-semibold text-white" style="color:#FFFFFF !important;">0 Hands</span>
                 </div>
+                <div id="lowLightBoostBadge" class="hidden px-2 py-1 rounded-xl bg-[#3B185F]/95 border border-sky-300/45">
+                  <span class="text-[10px] sm:text-[11px] font-bold text-sky-200" style="color:#BAE6FD !important;">☀️ Low-Light Boost</span>
+                </div>
+                <div id="lowLightWarningBadge" class="hidden px-2.5 py-1 rounded-xl bg-amber-950/90 border border-amber-400/50">
+                  <span class="text-[10px] sm:text-[11px] font-bold text-amber-200" style="color:#FDE68A !important;">Low light — move to brighter area</span>
+                </div>
               </div>
               <div class="flex items-center gap-1.5">
+                <button id="skeletonCamBtn" type="button" title="Show / Hide Hand Skeleton" aria-pressed="true" class="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl bg-[#2A0E47]/90 hover:bg-[#3B185F] border border-white/25 text-white text-[11px] sm:text-xs font-semibold min-h-[34px] transition cursor-pointer">
+                  🦴 Skeleton
+                </button>
+                <button id="voiceCamBtn" type="button" title="Mute / Unmute Sign Voice" aria-pressed="false" class="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl bg-[#2A0E47]/90 hover:bg-[#3B185F] border border-white/25 text-white text-[11px] sm:text-xs font-semibold min-h-[34px] transition cursor-pointer">
+                  🔊 Voice
+                </button>
                 <button id="flipCamBtn" type="button" title="Switch Front / Back Camera" class="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl bg-[#2A0E47]/90 hover:bg-[#3B185F] border border-white/25 text-white text-[11px] sm:text-xs font-semibold min-h-[34px] transition cursor-pointer">
                   🔄 Flip
                 </button>
@@ -357,7 +370,8 @@
       importDatasetJSON,
       resetClassifierSmoothing,
       setClassifierTuning,
-      getClassifierTuning
+      getClassifierTuning,
+      loadNeuralClassifier
     } from './js/landmark-classifier.js';
     import {
       extractMocapFrame,
@@ -691,6 +705,14 @@
         syncHeaderXpImmediately(userProfile.xp);
         renderPracticeView();
         if (isFirstMastery) launchCelebrationConfetti();
+        if (camVoiceEnabled && camActive && 'speechSynthesis' in window) {
+          try {
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(item.word);
+            utter.rate = 0.98;
+            window.speechSynthesis.speak(utter);
+          } catch {}
+        }
         showToast(isFirstMastery ? `Mastered "${item.word}" (ISL)! +${pointsToAward} XP` : `Practiced "${item.word}"! +${pointsToAward} Bonus XP`, 'success');
         setTimeout(() => advanceAlongTrack(), 1100);
       } catch (err) {
@@ -699,13 +721,33 @@
       }
     }
 
+    let showCamSkeleton = true;
+    let camVoiceEnabled = true;
+    let camAudioUnlocked = false;
+    const lumaCanvas = document.createElement('canvas');
+    lumaCanvas.width = 32;
+    lumaCanvas.height = 24;
+    const lumaCtx = lumaCanvas.getContext('2d', { willReadFrequently: true });
+    const boostCanvas = document.createElement('canvas');
+    const boostCtx = boostCanvas.getContext('2d');
+
+    function unlockCameraSpeechAudio() {
+      if (camAudioUnlocked || !('speechSynthesis' in window)) return;
+      try {
+        const primer = new SpeechSynthesisUtterance('');
+        primer.volume = 0;
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(primer);
+        camAudioUnlocked = true;
+      } catch {}
+    }
+
     async function initMediaPipeRecognizer() {
       const vision = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
       const modelAssetPath = 'https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task';
-      const preferredDelegate = isMobileViewport ? 'CPU' : 'GPU';
       try {
         return await GestureRecognizer.createFromOptions(vision, {
-          baseOptions: { modelAssetPath, delegate: preferredDelegate },
+          baseOptions: { modelAssetPath, delegate: 'GPU' },
           runningMode: 'VIDEO',
           numHands: 2,
           minHandDetectionConfidence: 0.4,
@@ -749,8 +791,10 @@
       if (flipBtn) flipBtn.disabled = true;
 
       try {
+        unlockCameraSpeechAudio();
+        await loadNeuralClassifier();
         if (!recognizer) {
-          if (statusText) statusText.textContent = 'Loading Two-Hand MediaPipe Landmark Model...';
+          if (statusText) statusText.textContent = 'Loading Two-Hand MediaPipe + TF.js Neural Model...';
           recognizer = await initMediaPipeRecognizer();
         }
 
@@ -762,8 +806,9 @@
 
         const stream = await navigator.mediaDevices.getUserMedia({
           video: {
-            width: { ideal: isMobileViewport ? 640 : 1280 },
-            height: { ideal: isMobileViewport ? 480 : 720 },
+            width: { ideal: isMobileViewport ? 480 : 640 },
+            height: { ideal: isMobileViewport ? 360 : 480 },
+            frameRate: { ideal: isMobileViewport ? 24 : 30 },
             facingMode: { ideal: facingMode }
           },
           audio: false
@@ -807,7 +852,7 @@
         setMentorMotionState('listen');
 
         const ctx = canvas.getContext('2d');
-        const minFrameInterval = isMobileViewport ? 75 : 33;
+        const minFrameInterval = isMobileViewport ? 70 : 35;
 
         const tick = async (now = performance.now()) => {
           if (!camActive) return;
@@ -818,7 +863,35 @@
           if (now - lastDetectTs >= minFrameInterval && video.currentTime !== lastVideoTime && video.readyState >= 2) {
             lastDetectTs = now;
             lastVideoTime = video.currentTime;
-            const res = recognizer.recognizeForVideo(video, now);
+
+            // Low-light enhancement engine: sample 32x24 patch and boost dim frames cleanly
+            let inferInput = video;
+            try {
+              lumaCtx.drawImage(video, 0, 0, 32, 24);
+              const px = lumaCtx.getImageData(0, 0, 32, 24).data;
+              let lumaSum = 0;
+              for (let i = 0; i < px.length; i += 4) {
+                lumaSum += 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+              }
+              const avgLuma = lumaSum / (32 * 24);
+              const needsBoost = avgLuma < 85;
+              const veryDark = avgLuma < 50;
+              document.getElementById('lowLightBoostBadge')?.classList.toggle('hidden', !needsBoost);
+              document.getElementById('lowLightWarningBadge')?.classList.toggle('hidden', !veryDark);
+
+              if (needsBoost && boostCtx && video.videoWidth && video.videoHeight) {
+                if (boostCanvas.width !== video.videoWidth || boostCanvas.height !== video.videoHeight) {
+                  boostCanvas.width = video.videoWidth;
+                  boostCanvas.height = video.videoHeight;
+                }
+                boostCtx.filter = 'brightness(1.5) contrast(1.25)';
+                boostCtx.drawImage(video, 0, 0, boostCanvas.width, boostCanvas.height);
+                boostCtx.filter = 'none';
+                inferInput = boostCanvas;
+              }
+            } catch {}
+
+            const res = recognizer.recognizeForVideo(inferInput, now);
             const allHands = Array.isArray(res.landmarks) ? res.landmarks : [];
             const mpGest = res.gestures?.[0]?.[0] || null;
             const hasHands = allHands.length > 0;
@@ -913,10 +986,14 @@
             const activeConf = cls.confidence || 0;
             const matchesTarget = activeHands > 0 && matchesTargetGesture(cls, target) && activeConf >= confidenceThreshold;
 
-            drawHandSkeleton(ctx, allHands, canvas.width, canvas.height, {
-              preferSingleHand: false,
-              matched: matchesTarget
-            });
+            if (showCamSkeleton) {
+              drawHandSkeleton(ctx, allHands, canvas.width, canvas.height, {
+                preferSingleHand: false,
+                matched: matchesTarget
+              });
+            } else {
+              ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
 
             document.getElementById('detectedKeyLabel').textContent = activeHands > 0
               ? `${activeLabel} (${Math.round(activeConf * 100)}%)`
@@ -992,6 +1069,8 @@
       video.classList.add('hidden');
       document.getElementById('camTopHud').classList.add('hidden');
       document.getElementById('camBottomHud').classList.add('hidden');
+      document.getElementById('lowLightBoostBadge')?.classList.add('hidden');
+      document.getElementById('lowLightWarningBadge')?.classList.add('hidden');
       document.getElementById('cameraStage')?.classList.remove('cam-halo-tracking', 'cam-halo-holding', 'cam-halo-matched');
       document.getElementById('camStatusText').textContent = 'ISL Landmark Classifier Ready';
       const idleOverlay = document.getElementById('camIdleOverlay');
@@ -1044,6 +1123,25 @@
         trainerMode = true;
         switchToCameraMode();
         syncTrainerModeUI();
+      }
+    });
+
+    document.getElementById('skeletonCamBtn')?.addEventListener('click', (e) => {
+      showCamSkeleton = !showCamSkeleton;
+      e.currentTarget.setAttribute('aria-pressed', String(showCamSkeleton));
+      e.currentTarget.textContent = showCamSkeleton ? '🦴 Skeleton' : '🦴 Hidden';
+      if (!showCamSkeleton) {
+        const c = document.getElementById('skeletonCanvas');
+        c?.getContext('2d')?.clearRect(0, 0, c.width, c.height);
+      }
+    });
+
+    document.getElementById('voiceCamBtn')?.addEventListener('click', (e) => {
+      camVoiceEnabled = !camVoiceEnabled;
+      e.currentTarget.setAttribute('aria-pressed', String(!camVoiceEnabled));
+      e.currentTarget.textContent = camVoiceEnabled ? '🔊 Voice' : '🔇 Muted';
+      if (!camVoiceEnabled && 'speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch {}
       }
     });
 
@@ -1304,6 +1402,7 @@
 
     await seedDatasetFromUrl('./assets/isl-dataset.json', { overwrite: false });
     await seedMocapPackFromUrl('./assets/mocap-pack.json');
+    loadNeuralClassifier();
     renderPracticeView();
     if (trainerMode) {
       switchToCameraMode();
