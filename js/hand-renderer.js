@@ -36,7 +36,7 @@ const KNOWN_SIGN_FILES = new Set([
   'fine.png', 'finish.png', 'food.png', 'friend.png', 'give.png', 'go.png', 'good.png', 'goodbye.png', 'good_afternoon.jpeg', 'good_morning.png', 'good_night.png',
   'happy.png', 'hello.png', 'help.png', 'home.png', 'how.png', 'how_are_you.png', 'i_love_you.png', 'learn.png', 'listen.png',
   'me.png', 'milk.png', 'money.png', 'mother.png', 'namaste.png', 'no.png', 'now.png', 'ok.png', 'pain.png', 'perfect.png', 'phone.png', 'please.png',
-  'sad.png', 'school.png', 'see.png', 'sick.png', 'sign.png', 'sleep.jpeg', 'sorry.png', 'stop.png', 'take.png', 'tea.jpeg', 'teacher.png', 'thank_you.png', 'time.png', 'today.png', 'tommrow.png', 'understand.png',
+  'sad.png', 'school.png', 'see.png', 'sick.png', 'sign.png', 'sister.jpeg', 'sleep.jpeg', 'sorry.png', 'stop.png', 'take.png', 'tea.jpeg', 'teacher.png', 'thank_you.png', 'time.png', 'today.png', 'tommrow.png', 'understand.png',
   'wait.png', 'water.png', 'welcome.png', 'well.png', 'what.png', 'when.png', 'where.png', 'who.png', 'why.png',
   'work.png', 'yes.png', 'yesterday.png', 'you.png'
 ]);
@@ -79,6 +79,7 @@ const SIGN_IMAGE_MAP = {
   MOTHER: 'mother.png',
   FATHER: 'father.png',
   BROTHER: 'brother.png',
+  SISTER: 'sister.jpeg',
   FAMILY: 'family.png',
   FRIEND: 'friend.png',
   TEACHER: 'teacher.png',
