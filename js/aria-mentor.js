@@ -54,8 +54,8 @@ export class AriaMentorController {
     this.mountSelector = options.mountSelector || '#ariaMentorPanel';
     this.onToast = typeof options.onToast === 'function' ? options.onToast : () => {};
     this.onUserSpoke = typeof options.onUserSpoke === 'function' ? options.onUserSpoke : null;
-    this.femaleGlb = options.femaleGlb || APP_CONFIG?.mediaAssets?.femaleMentorGlb || './assets/aria.glb';
-    this.maleGlb = options.maleGlb || APP_CONFIG?.mediaAssets?.maleMentorGlb || './assets/aaryan.glb';
+    this.femaleGlb = options.femaleGlb || APP_CONFIG?.mediaAssets?.femaleMentorGlb || './assets/paru.glb';
+    this.maleGlb = options.maleGlb || APP_CONFIG?.mediaAssets?.maleMentorGlb || './assets/uday.glb';
 
     const savedGender = localStorage.getItem('sanket_shala_assistant_gender');
     this.gender = savedGender === 'male' ? 'male' : 'female';
@@ -232,6 +232,7 @@ export class AriaMentorController {
 
     host.querySelector('#mentorReplayBtn')?.addEventListener('click', () => {
       this.demonstrate({
+        id: this.currentSign.id,
         label: this.currentSign.label,
         poseConfig: this.currentSign.poseConfig,
         lang: this.currentSign.lang,

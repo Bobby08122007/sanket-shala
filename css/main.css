@@ -181,6 +181,16 @@ html.dark-theme [class*="bg-[#F3EDF8]"]:not([class*="from-"]):not(.bg-\[\#3B185F
   border-color: rgba(216, 180, 254, 0.25) !important;
 }
 
+html.dark-theme #ssAiWindow [class*="bg-[#FAF7FC]"],
+html.dark-theme #ssAiWindow .bg-white:not(textarea):not(input) {
+  background-color: rgba(31, 16, 48, 0.96) !important;
+  color: #F5ECFF !important;
+}
+
+html.dark-theme #ssAiWindow #ss3DStage {
+  background-color: rgba(45, 24, 68, 0.9) !important;
+}
+
 html.dark-theme .bg-white:not(input):not(select):not(textarea):not(#sanketHeader *) {
   background-color: rgba(42, 22, 66, 0.92) !important;
   color: var(--text-main) !important;

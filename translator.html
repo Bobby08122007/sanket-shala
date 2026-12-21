@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ISL Text-to-Sign Translator — Sanket Shala</title>
+  <link rel="icon" type="image/png" href="./assets/logo.png" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -18,7 +19,7 @@
       }
     };
   </script>
-  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/main.css?v=20261221" />
   <script type="importmap">
   {
     "imports": {
@@ -116,6 +117,7 @@
     import { saveProfile } from './js/supabase-client.js';
     import { AriaMentorController } from './js/aria-mentor.js';
     import { mountSiteAssistant } from './js/sanket-assistant.js';
+    import { safeSpeakMentor, stopAllMentorAudio } from './js/ai-sign-session.js';
 
     const currentLang = 'ISL';
     let userProfile = null;
@@ -127,6 +129,12 @@
     const aria = new AriaMentorController({ mountSelector: '#ariaMentorPanel', onToast: showToast, enable3D: true });
     aria.render();
     mountSiteAssistant({ enable3D: false });
+
+    window.addEventListener('sanket:assistant-changed', (e) => {
+      stopAllMentorAudio();
+      const gender = e?.detail?.gender || (localStorage.getItem('sanket_shala_assistant_gender') === 'male' ? 'male' : 'female');
+      aria.setGender?.(gender);
+    });
 
     function buildSequence(raw) {
       const clean = raw.trim().toUpperCase().replace(/[^A-Z0-9\s]/g, '');
@@ -222,7 +230,7 @@
           lang: currentLang
         });
       } else {
-        aria.setPose(item.title, item.pose, currentLang);
+        aria.setPose(item.title, item.pose, currentLang, { id: item.id, hint: item.desc });
       }
     }
 
@@ -302,15 +310,17 @@
       if (playTimer) clearInterval(playTimer);
 
       const ms = parseInt(document.getElementById('speedSelect').value, 10) || 1100;
+      const gender = localStorage.getItem('sanket_shala_assistant_gender') === 'male' ? 'male' : 'female';
       let step = 0;
       selectStep(0, true);
-      aria.speakStepsSlowly([`Signing ${document.getElementById('signInput').value} in ISL`]);
+      safeSpeakMentor(`Signing ${document.getElementById('signInput').value} in ISL`, gender);
 
       playTimer = setInterval(() => {
         step += 1;
         if (step >= seqItems.length) {
           clearInterval(playTimer);
           playTimer = null;
+          aria.setState?.('idle');
           return;
         }
         selectStep(step, true);
@@ -345,6 +355,7 @@
 
     window.addEventListener('beforeunload', () => {
       if (playTimer) clearInterval(playTimer);
+      stopAllMentorAudio();
       aria.dispose();
     });
 

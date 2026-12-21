@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ISL AI Sign &amp; Voice Session — Sanket Shala</title>
+  <link rel="icon" type="image/png" href="./assets/logo.png" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -18,7 +19,7 @@
       }
     };
   </script>
-  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/main.css?v=20261221" />
   <script type="importmap">
   {
     "imports": {
@@ -130,7 +131,7 @@
       activeIdx = Math.max(0, Math.min(idx, sessionSigns.length - 1));
       const chosen = getSignVariant(sessionSigns[activeIdx], currentLang);
       renderSignSequenceCards(seqGrid, sessionSigns, activeIdx, (nextIdx) => selectSign(nextIdx));
-      aria.setPose(chosen.word, chosen.pose, currentLang);
+      aria.setPose(chosen.word, chosen.pose, currentLang, { id: chosen.id, steps: chosen.steps, hint: chosen.hint });
       guideBox.classList.remove('hidden');
       guideHint.textContent = `${chosen.word} (ISL): ${chosen.hint}`;
       if (practiceLink && chosen.id) practiceLink.href = `practice.html?sign=${encodeURIComponent(chosen.id)}`;
