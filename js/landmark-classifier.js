@@ -793,6 +793,16 @@ export function getCoachingFeedback(cls, targetSign) {
 }
 
 function applyTemporalSmoothing(result) {
+  if (result?.isDynamic) {
+    recentPredictions.push({
+      key: result.key,
+      displayLabel: result.displayLabel,
+      confidence: result.confidence,
+      source: result.source
+    });
+    if (recentPredictions.length > tuning.smoothingWindow) recentPredictions.shift();
+    return result;
+  }
   recentPredictions.push({
     key: result.key,
     displayLabel: result.displayLabel,
@@ -836,18 +846,40 @@ export async function loadNeuralClassifier(
   if (tfModelLoadPromise) return tfModelLoadPromise;
   tfModelLoadPromise = (async () => {
     try {
-      if (typeof window === 'undefined' || !window.tf?.loadLayersModel) return false;
+      if (typeof window === 'undefined') return false;
+      // Wait cleanly if deferred tf.min.js is still initializing
+      for (let i = 0; i < 30 && !window.tf?.loadLayersModel; i++) {
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      if (!window.tf?.loadLayersModel) {
+        try {
+          const tfMod = await import('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/+esm');
+          if (tfMod?.loadLayersModel) window.tf = tfMod;
+        } catch {}
+      }
+      if (!window.tf?.loadLayersModel) {
+        tfModelLoadPromise = null;
+        return false;
+      }
       const [model, labelsRes] = await Promise.all([
         window.tf.loadLayersModel(modelUrl),
         fetch(labelsUrl, { cache: 'no-store' })
       ]);
-      if (!labelsRes.ok) return false;
+      if (!labelsRes.ok) {
+        tfModelLoadPromise = null;
+        return false;
+      }
       const parsed = await labelsRes.json();
-      if (!Array.isArray(parsed) || !parsed.length) return false;
+      if (!Array.isArray(parsed) || !parsed.length) {
+        tfModelLoadPromise = null;
+        return false;
+      }
       tfModel = model;
       tfLabels = parsed;
       return true;
-    } catch {
+    } catch (err) {
+      console.warn('TF.js classifier load deferred/failed:', err);
+      tfModelLoadPromise = null;
       return false;
     }
   })();
@@ -856,6 +888,13 @@ export async function loadNeuralClassifier(
 
 export function isNeuralClassifierReady() {
   return Boolean(tfModel && tfLabels.length);
+}
+
+export function getNeuralModelInfo() {
+  return {
+    ready: isNeuralClassifierReady(),
+    classCount: tfLabels.length
+  };
 }
 
 function classifyWithTFJS(hands) {
