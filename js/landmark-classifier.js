@@ -71,6 +71,7 @@ const tuning = {
 const wristTrail = [];
 const recentPredictions = [];
 let latchedDynamic = { key: null, ts: 0 };
+let smoothedHandsState = { hands: [], ts: 0 };
 
 export function setClassifierTuning(opts = {}) {
   if (typeof opts.knnMaxDist === 'number' && opts.knnMaxDist >= 0.8 && opts.knnMaxDist <= 6.0) {
@@ -89,6 +90,49 @@ export function resetClassifierSmoothing() {
   wristTrail.length = 0;
   recentPredictions.length = 0;
   latchedDynamic = { key: null, ts: 0 };
+  smoothedHandsState = { hands: [], ts: 0 };
+}
+
+// Velocity-adaptive EMA landmark smoother: eliminates skeleton tremor on steady poses without adding drag to fast signs
+function smoothDetectedHands(hands, nowTs = Date.now()) {
+  if (!Array.isArray(hands) || !hands.length) {
+    smoothedHandsState = { hands: [], ts: 0 };
+    return [];
+  }
+  const ordered = [...hands].sort((a, b) => (a[0]?.x || 0) - (b[0]?.x || 0));
+  const prev = smoothedHandsState.hands;
+  if (!prev.length || prev.length !== ordered.length || nowTs - smoothedHandsState.ts > 260) {
+    const cloned = ordered.map((lm) => lm.map((p) => ({ x: p.x || 0, y: p.y || 0, z: p.z || 0 })));
+    smoothedHandsState = { hands: cloned, ts: nowTs };
+    return cloned;
+  }
+
+  // Note: If two synthetic/test calls reuse identical timestamps in tight loops without frame spacing, skip lag if wrist jump is huge (test transitions)
+  let maxJump = 0;
+  for (let h = 0; h < ordered.length; h++) {
+    const d = dist2D(ordered[h][0], prev[h][0]);
+    if (d > maxJump) maxJump = d;
+  }
+  if (maxJump > 0.28) {
+    const cloned = ordered.map((lm) => lm.map((p) => ({ x: p.x || 0, y: p.y || 0, z: p.z || 0 })));
+    smoothedHandsState = { hands: cloned, ts: nowTs };
+    return cloned;
+  }
+
+  const alpha = Math.min(0.86, Math.max(0.42, 0.42 + maxJump * 5.2));
+  const next = ordered.map((lm, h) => {
+    const prevLm = prev[h];
+    return lm.map((p, i) => {
+      const pp = prevLm[i] || p;
+      return {
+        x: pp.x + alpha * ((p.x || 0) - pp.x),
+        y: pp.y + alpha * ((p.y || 0) - pp.y),
+        z: pp.z + alpha * ((p.z || 0) - pp.z)
+      };
+    });
+  });
+  smoothedHandsState = { hands: next, ts: nowTs };
+  return next;
 }
 
 function dist2D(a, b) {
@@ -876,6 +920,13 @@ export async function loadNeuralClassifier(
       }
       tfModel = model;
       tfLabels = parsed;
+      // Pre-warm TF.js shaders upfront so first webcam frame has zero stutter
+      try {
+        window.tf.tidy(() => {
+          const warmup = tfModel.predict(window.tf.zeros([1, 128]));
+          warmup.dataSync();
+        });
+      } catch {}
       return true;
     } catch (err) {
       console.warn('TF.js classifier load deferred/failed:', err);
@@ -961,8 +1012,8 @@ function classifyWithTFJS(hands) {
 
 export function classifyLandmarks(landmarksOrHands, mediaPipeGesture = null, targetSign = null) {
   // Always sanitize without dropping genuine second hands so dual-hand tracking works on every sign
-  const hands = sanitizeDetectedHands(landmarksOrHands, { preferSingleHand: false });
-  if (!hands.length) {
+  const rawHands = sanitizeDetectedHands(landmarksOrHands, { preferSingleHand: false });
+  if (!rawHands.length) {
     resetClassifierSmoothing();
     return {
       key: 'NONE',
@@ -970,12 +1021,14 @@ export function classifyLandmarks(landmarksOrHands, mediaPipeGesture = null, tar
       confidence: 0,
       handCount: 0,
       hands: [],
+      smoothedHands: [],
       nearestDist: null,
       topCandidates: [],
       source: 'none',
       coachTip: 'Show your hand in frame.'
     };
   }
+  const hands = smoothDetectedHands(rawHands);
 
   // Run heuristic + motion classifier on all visible hands
   const handResults = hands.map((lm, idx) => ({
@@ -1098,6 +1151,7 @@ export function classifyLandmarks(landmarksOrHands, mediaPipeGesture = null, tar
   }
 
   chosen = applyTemporalSmoothing(chosen);
+  chosen.smoothedHands = hands;
   chosen.coachTip = getCoachingFeedback(chosen, targetSign);
   return chosen;
 }

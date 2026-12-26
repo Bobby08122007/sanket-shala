@@ -1,73 +1,8 @@
 [
   {
-    "label": "0",
-    "key": "O_CIRCLE",
-    "handCount": 1
-  },
-  {
-    "label": "1",
-    "key": "POINT_UP",
-    "handCount": 1
-  },
-  {
-    "label": "10",
-    "key": "THUMB_UP",
-    "handCount": 1
-  },
-  {
-    "label": "2",
-    "key": "VICTORY_V",
-    "handCount": 1
-  },
-  {
-    "label": "3",
-    "key": "THREE_W",
-    "handCount": 1
-  },
-  {
-    "label": "4",
-    "key": "FOUR_UP",
-    "handCount": 1
-  },
-  {
-    "label": "5",
-    "key": "OPEN_PALM",
-    "handCount": 1
-  },
-  {
-    "label": "6",
-    "key": "SIX_SIGN",
-    "handCount": 1
-  },
-  {
-    "label": "7",
-    "key": "PINCH_NO",
-    "handCount": 1
-  },
-  {
-    "label": "8",
-    "key": "EIGHT_SIGN",
-    "handCount": 1
-  },
-  {
-    "label": "9",
-    "key": "OK_PINCH",
-    "handCount": 1
-  },
-  {
     "label": "A",
     "key": "A_FIST",
     "handCount": 1
-  },
-  {
-    "label": "B",
-    "key": "FOUR_UP",
-    "handCount": 1
-  },
-  {
-    "label": "BOOK / READ",
-    "key": "TWO_HAND_OPEN",
-    "handCount": 2
   },
   {
     "label": "C",
@@ -75,8 +10,8 @@
     "handCount": 1
   },
   {
-    "label": "D",
-    "key": "POINT_UP",
+    "label": "S / E / YES",
+    "key": "CLOSED_FIST",
     "handCount": 1
   },
   {
@@ -85,18 +20,78 @@
     "handCount": 1
   },
   {
-    "label": "E",
-    "key": "CLOSED_FIST",
-    "handCount": 1
-  },
-  {
     "label": "EAT / FOOD",
     "key": "EAT_FOOD",
     "handCount": 1
   },
   {
-    "label": "F",
+    "label": "8",
+    "key": "EIGHT_SIGN",
+    "handCount": 1
+  },
+  {
+    "label": "B / 4",
+    "key": "FOUR_UP",
+    "handCount": 1
+  },
+  {
+    "label": "G / P / Q",
+    "key": "G_POINT",
+    "handCount": 1
+  },
+  {
+    "label": "HOW ARE YOU",
+    "key": "HOW_ARE_YOU",
+    "handCount": 2
+  },
+  {
+    "label": "L / 8",
+    "key": "L_SHAPE",
+    "handCount": 1
+  },
+  {
+    "label": "O / 0",
+    "key": "O_CIRCLE",
+    "handCount": 1
+  },
+  {
+    "label": "OK / F / 9",
     "key": "OK_PINCH",
+    "handCount": 1
+  },
+  {
+    "label": "HELLO / 5 / STOP",
+    "key": "OPEN_PALM",
+    "handCount": 1
+  },
+  {
+    "label": "NO / 7",
+    "key": "PINCH_NO",
+    "handCount": 1
+  },
+  {
+    "label": "I / J",
+    "key": "PINKY_UP",
+    "handCount": 1
+  },
+  {
+    "label": "1 / D / ME",
+    "key": "POINT_UP",
+    "handCount": 1
+  },
+  {
+    "label": "6",
+    "key": "SIX_SIGN",
+    "handCount": 1
+  },
+  {
+    "label": "3 / W",
+    "key": "THREE_W",
+    "handCount": 1
+  },
+  {
+    "label": "GOOD / 10",
+    "key": "THUMB_UP",
     "handCount": 1
   },
   {
@@ -105,24 +100,14 @@
     "handCount": 2
   },
   {
-    "label": "FRIEND",
-    "key": "TWO_HAND_FRIEND",
+    "label": "WORK",
+    "key": "TWO_HAND_FIST",
     "handCount": 2
   },
   {
-    "label": "G",
-    "key": "G_POINT",
-    "handCount": 1
-  },
-  {
-    "label": "GOOD",
-    "key": "THUMB_UP",
-    "handCount": 1
-  },
-  {
-    "label": "H",
-    "key": "U_CLOSE",
-    "handCount": 1
+    "label": "FRIEND",
+    "key": "TWO_HAND_FRIEND",
+    "handCount": 2
   },
   {
     "label": "HELP",
@@ -135,84 +120,14 @@
     "handCount": 2
   },
   {
-    "label": "HOW ARE YOU",
-    "key": "HOW_ARE_YOU",
-    "handCount": 2
-  },
-  {
-    "label": "I",
-    "key": "PINKY_UP",
-    "handCount": 1
-  },
-  {
-    "label": "J",
-    "key": "PINKY_UP",
-    "handCount": 1
-  },
-  {
-    "label": "K",
-    "key": "VICTORY_V",
-    "handCount": 1
-  },
-  {
-    "label": "L",
-    "key": "L_SHAPE",
-    "handCount": 1
-  },
-  {
-    "label": "M",
-    "key": "CLOSED_FIST",
-    "handCount": 1
-  },
-  {
-    "label": "ME / I",
-    "key": "POINT_UP",
-    "handCount": 1
-  },
-  {
-    "label": "N",
-    "key": "CLOSED_FIST",
-    "handCount": 1
-  },
-  {
     "label": "NAMASTE / GREET",
     "key": "TWO_HAND_NAMASTE",
     "handCount": 2
   },
   {
-    "label": "NO",
-    "key": "PINCH_NO",
-    "handCount": 1
-  },
-  {
-    "label": "O",
-    "key": "O_CIRCLE",
-    "handCount": 1
-  },
-  {
-    "label": "OK / PERFECT",
-    "key": "OK_PINCH",
-    "handCount": 1
-  },
-  {
-    "label": "P",
-    "key": "G_POINT",
-    "handCount": 1
-  },
-  {
-    "label": "Q",
-    "key": "G_POINT",
-    "handCount": 1
-  },
-  {
-    "label": "R",
-    "key": "VICTORY_V",
-    "handCount": 1
-  },
-  {
-    "label": "S",
-    "key": "CLOSED_FIST",
-    "handCount": 1
+    "label": "BOOK / READ",
+    "key": "TWO_HAND_OPEN",
+    "handCount": 2
   },
   {
     "label": "SCHOOL / STUDY",
@@ -220,34 +135,14 @@
     "handCount": 2
   },
   {
-    "label": "STOP / WAIT",
-    "key": "OPEN_PALM",
-    "handCount": 1
-  },
-  {
-    "label": "T",
-    "key": "CLOSED_FIST",
-    "handCount": 1
-  },
-  {
-    "label": "U",
+    "label": "U / H",
     "key": "U_CLOSE",
     "handCount": 1
   },
   {
-    "label": "V",
+    "label": "2 / V / R / K",
     "key": "VICTORY_V",
     "handCount": 1
-  },
-  {
-    "label": "W",
-    "key": "THREE_W",
-    "handCount": 1
-  },
-  {
-    "label": "WORK",
-    "key": "TWO_HAND_FIST",
-    "handCount": 2
   },
   {
     "label": "X",
@@ -257,16 +152,6 @@
   {
     "label": "Y",
     "key": "Y_SHAPE",
-    "handCount": 1
-  },
-  {
-    "label": "YES",
-    "key": "CLOSED_FIST",
-    "handCount": 1
-  },
-  {
-    "label": "Z",
-    "key": "POINT_UP",
     "handCount": 1
   },
   {

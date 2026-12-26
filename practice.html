@@ -362,7 +362,7 @@
       NUMBERS_DICTIONARY,
       getSignVariant,
       getNextSignInTrack
-    } from './js/curriculum-data.js?v=20261221b';
+    } from './js/curriculum-data.js?v=20261226';
     import { renderSignVisual } from './js/hand-renderer.js';
     import {
       classifyLandmarks,
@@ -379,7 +379,7 @@
       getClassifierTuning,
       loadNeuralClassifier,
       getNeuralModelInfo
-    } from './js/landmark-classifier.js?v=20261221b';
+    } from './js/landmark-classifier.js?v=20261226';
     import {
       extractMocapFrame,
       saveMocapClip,
@@ -753,13 +753,15 @@
     let lastHoldMatchTs = 0;
     let camFpsCount = 0;
     let camFpsLastTs = performance.now();
+    let lastValidHands = [];
+    let lastValidHandsAt = 0;
 
     function refreshNeuralBadgeUI() {
       const info = getNeuralModelInfo();
       const pill = document.getElementById('neuralEnginePill');
       if (pill) {
         pill.textContent = info.ready
-          ? `🧠 TF.js Neural (${info.classCount} Classes) + 128-Dim MediaPipe Ready`
+          ? `🧠 TF.js Neural (${info.classCount} Postures) + 128-Dim Stabilized Ready`
           : '128-Dim Landmark + Heuristic Engine Ready';
       }
     }
@@ -917,7 +919,16 @@
             } catch {}
 
             const res = recognizer.recognizeForVideo(inferInput, now);
-            const allHands = Array.isArray(res.landmarks) ? res.landmarks : [];
+            let allHands = Array.isArray(res.landmarks) ? res.landmarks : [];
+            if (allHands.length > 0) {
+              lastValidHands = allHands;
+              lastValidHandsAt = now;
+            } else if (lastValidHands.length > 0 && now - lastValidHandsAt < 150) {
+              // 150ms single-frame dropout guard prevents skeleton & caption flicker
+              allHands = lastValidHands;
+            } else {
+              lastValidHands = [];
+            }
             const mpGest = res.gestures?.[0]?.[0] || null;
             const hasHands = allHands.length > 0;
             const target = getSignVariant(curriculumList[currentIdx] || curriculumList[0], currentLang);
@@ -1012,7 +1023,7 @@
             const matchesTarget = activeHands > 0 && matchesTargetGesture(cls, target) && activeConf >= confidenceThreshold;
 
             if (showCamSkeleton) {
-              drawHandSkeleton(ctx, allHands, canvas.width, canvas.height, {
+              drawHandSkeleton(ctx, cls.smoothedHands || allHands, canvas.width, canvas.height, {
                 preferSingleHand: false,
                 matched: matchesTarget
               });
@@ -1099,6 +1110,9 @@
       camStarting = false;
       burstCapture = null;
       mocapCapture = null;
+      lastValidHands = [];
+      lastValidHandsAt = 0;
+      lastHoldMatchTs = 0;
       resetClassifierSmoothing();
       if (rafId) cancelAnimationFrame(rafId);
       const video = document.getElementById('webcamEl');
