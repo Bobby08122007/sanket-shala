@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>404 — Page Not Found | Sanket Shala</title>
+  <link rel="icon" type="image/png" href="./assets/logo.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/main.css?v=20261226b" />
+</head>
+<body class="antialiased bg-[#FAF7FC] text-[#1F122B] min-h-[100dvh] flex flex-col items-center justify-center p-5">
+  <main class="glass-card rounded-3xl max-w-lg w-full p-7 sm:p-9 text-center space-y-5 shadow-2xl">
+    <div class="mx-auto w-24 h-24 rounded-full p-1 bg-gradient-to-tr from-[#3B185F] to-[#A12568] shadow-lg flex items-center justify-center">
+      <img src="./assets/logo.png" alt="Sanket Shala Logo" class="w-full h-full rounded-full object-cover bg-white" />
+    </div>
+
+    <div class="space-y-2">
+      <span class="inline-block px-3 py-1 rounded-full text-xs font-extrabold tracking-widest uppercase bg-[#F3EDF8] text-[#A12568] border border-[#3B185F]/15">
+        Error 404
+      </span>
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-[#3B185F]">Page Could Not Be Loaded</h1>
+      <p class="text-sm text-[#645375] leading-relaxed">
+        The Sanket Shala page you requested wasn&apos;t found, or your connection dropped while loading it. Choose an option below to continue learning.
+      </p>
+    </div>
+
+    <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 pt-2">
+      <a href="./practice.html" class="px-5 py-3 rounded-xl bg-gradient-to-r from-[#3B185F] to-[#A12568] hover:opacity-95 hover:-translate-y-0.5 text-white font-bold text-sm shadow-md min-h-[44px] inline-flex items-center justify-center transition">
+        Go to Practice Studio
+      </a>
+      <a href="./index.html" class="px-5 py-3 rounded-xl bg-[#EDE4F5] hover:bg-[#E0D0EE] border border-[#3B185F]/20 hover:-translate-y-0.5 text-[#3B185F] font-bold text-sm min-h-[44px] inline-flex items-center justify-center transition">
+        Sign In Home
+      </a>
+      <button type="button" id="retryPageBtn" class="px-4 py-3 rounded-xl bg-white hover:bg-[#FAF7FC] border border-[#3B185F]/25 text-[#3B185F] font-bold text-sm min-h-[44px] inline-flex items-center justify-center transition cursor-pointer">
+        ↺ Retry
+      </button>
+    </div>
+  </main>
+
+  <script type="module">
+    import { initThemeFromStorage } from './js/ui-shell.js';
+    initThemeFromStorage();
+    document.getElementById('retryPageBtn')?.addEventListener('click', () => {
+      window.location.reload();
+    });
+  </script>
+</body>
+</html>

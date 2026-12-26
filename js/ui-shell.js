@@ -164,9 +164,97 @@ let guestTimerInterval = null;
 let authListenerBound = false;
 let profileUpdateHandler = null;
 
+let loaderShowTimer = null;
+let loaderEscapeTimer = null;
+
+function ensureLoaderEl() {
+  if (typeof document === 'undefined') return null;
+  let el = document.getElementById('sanketSlowLoader');
+  if (el) return el;
+  el = document.createElement('div');
+  el.id = 'sanketSlowLoader';
+  el.className = 'hidden-loader';
+  el.setAttribute('role', 'status');
+  el.setAttribute('aria-live', 'polite');
+  el.innerHTML = `
+    <div class="sanket-loader-stage">
+      <div class="sanket-loader-ring" aria-hidden="true"></div>
+      <img src="./assets/logo.png" alt="Sanket Shala Loading" class="sanket-loader-logo" />
+    </div>
+    <p id="sanketLoaderMsg" class="mt-4 text-sm font-bold text-[#3B185F] text-center">Loading Sanket Shala...</p>
+    <p id="sanketLoaderSub" class="mt-1 text-xs text-[#645375] text-center max-w-xs">Optimizing connection — please wait a moment.</p>
+    <div id="sanketLoaderActions" class="hidden mt-4 flex items-center gap-2">
+      <button type="button" id="sanketLoaderRetryBtn" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#3B185F] to-[#A12568] text-white text-xs font-bold min-h-[38px] cursor-pointer">↺ Reload</button>
+      <button type="button" id="sanketLoaderDismissBtn" class="px-3.5 py-2 rounded-xl bg-white border border-[#3B185F]/25 text-[#3B185F] text-xs font-bold min-h-[38px] cursor-pointer">Continue</button>
+    </div>
+  `;
+  document.body.appendChild(el);
+  el.querySelector('#sanketLoaderRetryBtn')?.addEventListener('click', () => window.location.reload());
+  el.querySelector('#sanketLoaderDismissBtn')?.addEventListener('click', () => hideSanketLoader());
+  return el;
+}
+
+export function showSanketLoader(message = 'Loading Sanket Shala...', { delayMs = 380 } = {}) {
+  if (typeof document === 'undefined') return;
+  clearTimeout(loaderShowTimer);
+  clearTimeout(loaderEscapeTimer);
+
+  const effectiveType = navigator?.connection?.effectiveType || '';
+  const isSlowNet = effectiveType === 'slow-2g' || effectiveType === '2g' || navigator?.onLine === false;
+  const wait = isSlowNet ? 0 : Math.max(0, delayMs);
+
+  const present = () => {
+    const el = ensureLoaderEl();
+    if (!el) return;
+    const msgEl = el.querySelector('#sanketLoaderMsg');
+    const subEl = el.querySelector('#sanketLoaderSub');
+    const actionsEl = el.querySelector('#sanketLoaderActions');
+    if (msgEl) msgEl.textContent = message;
+    if (subEl) {
+      subEl.textContent =
+        navigator?.onLine === false
+          ? 'No internet connection detected. You can reload or continue offline.'
+          : 'Slow internet detected — preparing Sanket Shala...';
+    }
+    actionsEl?.classList.add('hidden');
+    el.classList.remove('hidden-loader');
+    loaderEscapeTimer = window.setTimeout(() => {
+      actionsEl?.classList.remove('hidden');
+    }, 6000);
+  };
+
+  if (wait === 0) present();
+  else loaderShowTimer = window.setTimeout(present, wait);
+}
+
+export function hideSanketLoader() {
+  clearTimeout(loaderShowTimer);
+  clearTimeout(loaderEscapeTimer);
+  const el = typeof document !== 'undefined' ? document.getElementById('sanketSlowLoader') : null;
+  if (el) el.classList.add('hidden-loader');
+}
+
 export async function initPageShell({ activePage = 'practice.html', onLanguageChange = null, onProfileLoaded = null } = {}) {
   initThemeFromStorage();
   bindCardSpotlightEffect();
+  showSanketLoader('Loading Sanket Shala...', { delayMs: 420 });
+
+  if (!window.__sanketNetListenersBound) {
+    window.__sanketNetListenersBound = true;
+    window.addEventListener('offline', () => {
+      showSanketLoader('Connection Lost — Offline Mode', { delayMs: 0 });
+    });
+    window.addEventListener('online', () => {
+      hideSanketLoader();
+    });
+    document.addEventListener('click', (evt) => {
+      const link = evt.target?.closest?.('a[href]');
+      if (!link) return;
+      const href = link.getAttribute('href') || '';
+      if (!href || href.startsWith('#') || href.startsWith('http') || href.startsWith('mailto:') || link.target === '_blank') return;
+      showSanketLoader('Opening page...', { delayMs: 320 });
+    });
+  }
 
   if (guestTimerInterval) {
     clearInterval(guestTimerInterval);
@@ -366,6 +454,7 @@ export async function initPageShell({ activePage = 'practice.html', onLanguageCh
   if (typeof onProfileLoaded === 'function') {
     onProfileLoaded(profile);
   }
+  hideSanketLoader();
 
   return {
     profile,

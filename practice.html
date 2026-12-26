@@ -24,7 +24,7 @@
       }
     };
   </script>
-  <link rel="stylesheet" href="css/main.css?v=20261221" />
+  <link rel="stylesheet" href="css/main.css?v=20261226b" />
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js" defer></script>
   <script type="importmap">
   {
@@ -353,7 +353,7 @@
 
   <script type="module">
     import { GestureRecognizer, PoseLandmarker, FaceLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-    import { initPageShell, showToast, launchCelebrationConfetti } from './js/ui-shell.js';
+    import { initPageShell, showToast, launchCelebrationConfetti, showSanketLoader, hideSanketLoader } from './js/ui-shell.js?v=20261226b';
     import {
       LEARNING_TRACK,
       FULL_CURRICULUM,
@@ -818,12 +818,14 @@
 
       try {
         unlockCameraSpeechAudio();
+        showSanketLoader('Loading Landmark AI & Camera...', { delayMs: 320 });
         await loadNeuralClassifier();
         refreshNeuralBadgeUI();
         if (!recognizer) {
           if (statusText) statusText.textContent = 'Loading Two-Hand MediaPipe + TF.js Neural Model...';
           recognizer = await initMediaPipeRecognizer();
         }
+        hideSanketLoader();
 
         if (video.srcObject) {
           try { video.pause(); } catch {}
@@ -1084,6 +1086,7 @@
         };
         rafId = requestAnimationFrame(tick);
       } catch (err) {
+        hideSanketLoader();
         camActive = false;
         video.classList.add('hidden');
         document.getElementById('camTopHud').classList.add('hidden');
@@ -1455,17 +1458,22 @@
       });
     } catch {}
 
-    await seedDatasetFromUrl('./assets/isl-dataset.json', { overwrite: false });
-    await seedMocapPackFromUrl('./assets/mocap-pack.json');
-    await loadNeuralClassifier();
-    refreshNeuralBadgeUI();
-    renderPracticeView();
-    if (trainerMode) {
-      switchToCameraMode();
+    showSanketLoader('Preparing ISL Studio & Models...', { delayMs: 350 });
+    try {
+      await seedDatasetFromUrl('./assets/isl-dataset.json', { overwrite: false });
+      await seedMocapPackFromUrl('./assets/mocap-pack.json');
+      await loadNeuralClassifier();
+      refreshNeuralBadgeUI();
+      renderPracticeView();
+      if (trainerMode) {
+        switchToCameraMode();
+      }
+      syncTrainerModeUI();
+      shellApi = await initPageShell({ activePage: 'practice.html', onProfileLoaded: (data) => applyLoadedProfile(data) });
+      if (shellApi) applyLoadedProfile(shellApi);
+    } finally {
+      hideSanketLoader();
     }
-    syncTrainerModeUI();
-    shellApi = await initPageShell({ activePage: 'practice.html', onProfileLoaded: (data) => applyLoadedProfile(data) });
-    if (shellApi) applyLoadedProfile(shellApi);
   </script>
 </body>
 </html>
