@@ -45,6 +45,11 @@
     "handCount": 2
   },
   {
+    "label": "I LOVE YOU",
+    "key": "I_LOVE_YOU",
+    "handCount": 1
+  },
+  {
     "label": "L / 8",
     "key": "L_SHAPE",
     "handCount": 1
@@ -65,7 +70,7 @@
     "handCount": 1
   },
   {
-    "label": "NO / 7",
+    "label": "NO / 7 / 20",
     "key": "PINCH_NO",
     "handCount": 1
   },
@@ -85,7 +90,7 @@
     "handCount": 1
   },
   {
-    "label": "3 / W",
+    "label": "3 / W / WATER",
     "key": "THREE_W",
     "handCount": 1
   },
@@ -130,6 +135,11 @@
     "handCount": 2
   },
   {
+    "label": "BROTHER / SISTER / SIGN",
+    "key": "TWO_HAND_POINT",
+    "handCount": 2
+  },
+  {
     "label": "SCHOOL / STUDY",
     "key": "TWO_HAND_SCHOOL",
     "handCount": 2
@@ -150,7 +160,7 @@
     "handCount": 1
   },
   {
-    "label": "Y",
+    "label": "Y / PHONE",
     "key": "Y_SHAPE",
     "handCount": 1
   },

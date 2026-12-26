@@ -8,7 +8,7 @@ export const HAND_CONNECTIONS = [
   [0, 17]
 ];
 
-const CUSTOM_DATASET_KEY = 'sanket_shala_custom_isl_samples_v3';
+const CUSTOM_DATASET_KEY = 'sanket_shala_custom_isl_samples_v4';
 
 export const ISL_DISPLAY_NAMES = {
   OPEN_PALM: 'HELLO / 5 / B',
@@ -767,6 +767,9 @@ function classifyTwoHands(lm1, lm2, h1, h2) {
   const avgConf = Number((((h1.confidence || 0.75) + (h2.confidence || 0.75)) / 2).toFixed(2));
   const C = TWO_HAND_CONFIG;
 
+  if ((h1.key === 'THANK_YOU' || h2.key === 'THANK_YOU') && (isFlatOrOpenHand(h1) || isFlatOrOpenHand(h2))) {
+    return { key: 'THANK_YOU', confidence: Math.max(avgConf, 0.92), isDynamic: true, spatial };
+  }
   if (isFlatOrOpenHand(h1) && isFlatOrOpenHand(h2) && normalizedPalmGap < C.namasteMaxPalmGap && fingerTipGap < C.namasteMaxTipGap) {
     return { key: 'TWO_HAND_NAMASTE', confidence: Math.max(avgConf, 0.93), spatial };
   }
