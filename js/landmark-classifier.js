@@ -8,7 +8,13 @@ export const HAND_CONNECTIONS = [
   [0, 17]
 ];
 
-const CUSTOM_DATASET_KEY = 'sanket_shala_custom_isl_samples_v4';
+const CUSTOM_DATASET_KEY = 'sanket_shala_custom_isl_state_v5';
+const LEGACY_DATASET_KEYS = [
+  'sanket_shala_custom_isl_samples_v1',
+  'sanket_shala_custom_isl_samples_v2',
+  'sanket_shala_custom_isl_samples_v3',
+  'sanket_shala_custom_isl_samples_v4'
+];
 
 export const ISL_DISPLAY_NAMES = {
   OPEN_PALM: 'HELLO / 5 / B',
@@ -292,25 +298,50 @@ export function extractFeatureVector(allHands, options = {}) {
   return [...h1, ...h2, palmGap, tipGap];
 }
 
+let bundledSamples = [];
+let userState = { recorded: [], clearedLabels: [], customImported: null };
 let customSamples = [];
+
 try {
+  for (const oldKey of LEGACY_DATASET_KEYS) localStorage.removeItem(oldKey);
   const saved = localStorage.getItem(CUSTOM_DATASET_KEY);
-  if (saved) customSamples = JSON.parse(saved);
-  if (!Array.isArray(customSamples)) customSamples = [];
+  if (saved) {
+    const parsed = JSON.parse(saved);
+    if (parsed && typeof parsed === 'object') {
+      userState.recorded = Array.isArray(parsed.recorded) ? parsed.recorded : [];
+      userState.clearedLabels = Array.isArray(parsed.clearedLabels) ? parsed.clearedLabels : [];
+      userState.customImported = Array.isArray(parsed.customImported) ? parsed.customImported : null;
+    }
+  }
 } catch {
-  customSamples = [];
+  userState = { recorded: [], clearedLabels: [], customImported: null };
 }
 
-function persistCustomSamples() {
+function rebuildActiveSamples() {
+  const clearedSet = new Set((userState.clearedLabels || []).map((l) => String(l).toUpperCase().trim()));
+  const base = Array.isArray(userState.customImported) ? userState.customImported : bundledSamples;
+  const keptBase = base.filter(
+    (s) => !clearedSet.has(String(s.label || '').toUpperCase().trim()) && !clearedSet.has(String(s.key || '').toUpperCase().trim())
+  );
+  customSamples = [...keptBase, ...(userState.recorded || [])];
+}
+
+function persistUserState() {
   try {
-    localStorage.setItem(CUSTOM_DATASET_KEY, JSON.stringify(customSamples));
+    // Only persist compact user recordings/clears (never write 1MB+ bundled dataset into synchronous localStorage)
+    const payload = {
+      recorded: userState.recorded,
+      clearedLabels: userState.clearedLabels,
+      customImported: userState.customImported && userState.customImported.length <= 250 ? userState.customImported : null
+    };
+    localStorage.setItem(CUSTOM_DATASET_KEY, JSON.stringify(payload));
   } catch {}
 }
 
-export function importDatasetJSON(jsonText) {
-  const parsed = JSON.parse(jsonText);
-  const items = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.samples) ? parsed.samples : [];
-  const valid = items
+rebuildActiveSamples();
+
+function sanitizeSampleList(items) {
+  return (Array.isArray(items) ? items : [])
     .filter((s) => s && typeof s.label === 'string' && Array.isArray(s.vec) && s.vec.length === 128)
     .map((s) => ({
       label: String(s.label).toUpperCase().trim(),
@@ -318,24 +349,40 @@ export function importDatasetJSON(jsonText) {
       handCount: typeof s.handCount === 'number' ? s.handCount : 1,
       vec: s.vec.map((n) => Number(n) || 0)
     }));
-  customSamples = valid;
-  persistCustomSamples();
+}
+
+export function importDatasetJSON(jsonText) {
+  const parsed = JSON.parse(jsonText);
+  const items = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.samples) ? parsed.samples : [];
+  const valid = sanitizeSampleList(items);
+  userState = { recorded: [], clearedLabels: [], customImported: valid };
+  bundledSamples = valid;
+  rebuildActiveSamples();
+  persistUserState();
   return customSamples.length;
 }
 
 export function exportDatasetJSON() {
-  return JSON.stringify(customSamples, null, 2);
+  return JSON.stringify(customSamples);
 }
 
 export async function seedDatasetFromUrl(url = './assets/isl-dataset.json', { overwrite = false } = {}) {
-  if (!overwrite && customSamples.length > 0) {
+  if (overwrite) {
+    userState = { recorded: [], clearedLabels: [], customImported: null };
+    persistUserState();
+  }
+  if (!overwrite && bundledSamples.length > 0) {
+    rebuildActiveSamples();
     return customSamples.length;
   }
   try {
-    const res = await fetch(url, { cache: 'no-store' });
+    const res = await fetch(url, { cache: 'default' });
     if (!res.ok) return customSamples.length;
-    const text = await res.text();
-    return importDatasetJSON(text);
+    const parsed = await res.json();
+    const items = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.samples) ? parsed.samples : [];
+    bundledSamples = sanitizeSampleList(items);
+    rebuildActiveSamples();
+    return customSamples.length;
   } catch {
     return customSamples.length;
   }
@@ -353,13 +400,15 @@ export function recordSample(allHands, { label, key = null, handCount = null, pr
     return { ok: false, reason: 'Invalid landmark vector.' };
   }
 
-  customSamples.push({
+  const entry = {
     label: cleanLabel,
     key: String(key || cleanLabel).toUpperCase().trim(),
     handCount: hands.length,
-    vec: vec.map((v) => Number(v.toFixed(5)))
-  });
-  persistCustomSamples();
+    vec: vec.map((v) => Number(v.toFixed(4)))
+  };
+  userState.recorded.push(entry);
+  rebuildActiveSamples();
+  persistUserState();
   return { ok: true, handCount: hands.length, total: customSamples.length };
 }
 
@@ -383,17 +432,23 @@ export function clearSamplesForLabel(labelOrKey) {
   const target = String(labelOrKey || '').toUpperCase().trim();
   if (!target) return 0;
   const before = customSamples.length;
-  customSamples = customSamples.filter(
+  userState.recorded = (userState.recorded || []).filter(
     (s) => String(s.label || '').toUpperCase().trim() !== target && String(s.key || '').toUpperCase().trim() !== target
   );
-  persistCustomSamples();
-  return before - customSamples.length;
+  if (!userState.clearedLabels.includes(target)) {
+    userState.clearedLabels.push(target);
+  }
+  rebuildActiveSamples();
+  persistUserState();
+  return Math.max(0, before - customSamples.length);
 }
 
 export function clearAllCustomSamples() {
   const count = customSamples.length;
-  customSamples = [];
-  persistCustomSamples();
+  bundledSamples = [];
+  userState = { recorded: [], clearedLabels: ['__ALL__'], customImported: [] };
+  rebuildActiveSamples();
+  persistUserState();
   return count;
 }
 
@@ -908,9 +963,16 @@ export async function loadNeuralClassifier(
         tfModelLoadPromise = null;
         return false;
       }
+      // Run tiny 0.18MB 128-dim MLP on CPU backend (<0.5ms/frame) to prevent WebGL shader compilation freeze & Three.js GPU contention
+      try {
+        if (typeof window.tf.setBackend === 'function') {
+          await window.tf.setBackend('cpu');
+          await window.tf.ready();
+        }
+      } catch {}
       const [model, labelsRes] = await Promise.all([
         window.tf.loadLayersModel(modelUrl),
-        fetch(labelsUrl, { cache: 'no-store' })
+        fetch(labelsUrl, { cache: 'default' })
       ]);
       if (!labelsRes.ok) {
         tfModelLoadPromise = null;

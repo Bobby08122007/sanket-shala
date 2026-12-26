@@ -353,7 +353,7 @@
 
   <script type="module">
     import { GestureRecognizer, PoseLandmarker, FaceLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-    import { initPageShell, showToast, launchCelebrationConfetti, showSanketLoader, hideSanketLoader } from './js/ui-shell.js?v=20261226b';
+    import { initPageShell, showToast, launchCelebrationConfetti, showSanketLoader, hideSanketLoader } from './js/ui-shell.js?v=20261226c';
     import {
       LEARNING_TRACK,
       FULL_CURRICULUM,
@@ -362,7 +362,7 @@
       NUMBERS_DICTIONARY,
       getSignVariant,
       getNextSignInTrack
-    } from './js/curriculum-data.js?v=20261226b';
+    } from './js/curriculum-data.js?v=20261226c';
     import { renderSignVisual } from './js/hand-renderer.js';
     import {
       classifyLandmarks,
@@ -379,7 +379,7 @@
       getClassifierTuning,
       loadNeuralClassifier,
       getNeuralModelInfo
-    } from './js/landmark-classifier.js?v=20261226b';
+    } from './js/landmark-classifier.js?v=20261226c';
     import {
       extractMocapFrame,
       saveMocapClip,
@@ -1155,6 +1155,7 @@
       document.getElementById('modeInteractiveBtn').className = INACTIVE_MODE_BTN_CLS;
       document.getElementById('cameraPanel').classList.remove('hidden');
       document.getElementById('interactivePanel').classList.add('hidden');
+      loadNeuralClassifier().then(() => refreshNeuralBadgeUI()).catch(() => {});
     }
 
     document.getElementById('modeInteractiveBtn').addEventListener('click', () => {
@@ -1458,22 +1459,31 @@
       });
     } catch {}
 
-    showSanketLoader('Preparing ISL Studio & Models...', { delayMs: 350 });
+    // Render interactive studio immediately (<50ms) before background dataset & neural fetches
+    renderPracticeView();
+    if (trainerMode) {
+      switchToCameraMode();
+    }
+    syncTrainerModeUI();
+
+    showSanketLoader('Preparing ISL Studio...', { delayMs: 420 });
     try {
-      await seedDatasetFromUrl('./assets/isl-dataset.json', { overwrite: false });
-      await seedMocapPackFromUrl('./assets/mocap-pack.json');
-      await loadNeuralClassifier();
-      refreshNeuralBadgeUI();
-      renderPracticeView();
-      if (trainerMode) {
-        switchToCameraMode();
-      }
-      syncTrainerModeUI();
       shellApi = await initPageShell({ activePage: 'practice.html', onProfileLoaded: (data) => applyLoadedProfile(data) });
       if (shellApi) applyLoadedProfile(shellApi);
     } finally {
       hideSanketLoader();
     }
+
+    // Hydrate 102-sign dataset & mocap pack non-blocking in background
+    Promise.allSettled([
+      seedDatasetFromUrl('./assets/isl-dataset.json', { overwrite: false }),
+      seedMocapPackFromUrl('./assets/mocap-pack.json')
+    ]).then(() => {
+      refreshTrainerStatsUI();
+      if (trainerMode) {
+        loadNeuralClassifier().then(() => refreshNeuralBadgeUI()).catch(() => {});
+      }
+    });
   </script>
 </body>
 </html>
